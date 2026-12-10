@@ -55,7 +55,7 @@ The `semeval_*.csv` files also keep the original 11 labels (0/1) next to `label_
 ## Models (`../models/`)
 - `emolens-distilbert/`: model A, trained on GoEmotions only
 - `emolens-distilbert-semeval/`: model B, trained on GoEmotions + SemEval (used in the app)
-- `emolens-sentiment-airline/`: airline sentiment model (used for the surprise and irony rules)
+- `emolens-sentiment-airline/`: airline sentiment model (used for the surprise and sentiment check rules)
 
 ## Airline splits (for the sentiment check model)
 - `train/airline_train.csv` 10,248 · `validation/airline_validation.csv` 2,196 · `test/airline_test.csv` 2,196 (from Tweets.csv, stratified by airline_sentiment, seed 42)

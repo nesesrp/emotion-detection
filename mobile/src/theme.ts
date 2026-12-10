@@ -22,7 +22,7 @@ export const COLORS = {
 // Explains in plain words which rule produced the result (shown under the prediction).
 export const RULE_TEXT: Record<string, string> = {
   model: "Predicted directly by the emotion model.",
-  irony_check: "The emotion model said joy, but the sentiment model found the message negative (possible irony).",
+  sentiment_check: "The emotion model said joy, but the sentiment model found the message negative.",
   surprise_resolved_negative: "Surprise in a negative message: mapped to the most likely negative emotion.",
   surprise_resolved_positive: "Surprise in a positive message: mapped to joy.",
   surprise_resolved_neutral: "Surprise without a clear sentiment: mapped to neutral.",

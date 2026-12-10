@@ -5,7 +5,7 @@ Decision rule (chosen on airline validation, see notebooks/02_emolens_training_k
    (anger+disgust -> anger, neutral+surprise -> neutral).
 2. If the 7-class top label is surprise, the sentiment model decides:
    negative >= THR -> most likely negative emotion, positive >= THR -> joy, else neutral.
-3. Irony check: if the result is joy but sentiment says negative >= THR -> most likely negative emotion.
+3. Sentiment check: if the result is joy but sentiment says negative >= THR -> most likely negative emotion.
 """
 import re
 from pathlib import Path
@@ -77,7 +77,7 @@ class EmoLens:
             else:
                 emotion, rule = "neutral", "surprise_resolved_neutral"
         if emotion == "joy" and ps["negative"] >= THRESHOLD:
-            emotion, rule = top_negative, "irony_check"
+            emotion, rule = top_negative, "sentiment_check"
         return {
             "emotion": emotion,
             "sentiment": EMOTION_TO_SENTIMENT[emotion],
