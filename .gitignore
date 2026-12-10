@@ -1,0 +1,15 @@
+# data and trained models (see data/README.md)
+data/**/*.csv
+models/
+*.zip
+
+# python
+.venv*/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# os / editors
+.DS_Store
+.claude/
+.env
