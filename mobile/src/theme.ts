@@ -10,13 +10,19 @@ export const EMOTION_STYLE: Record<Emotion, { color: string; emoji: string; labe
   joy: { color: "#E9A23B", emoji: "😊", label: "Joy" },
 };
 
+// EmoLens Air: a fictional airline used for the demo (navy + sunset orange).
+export const BRAND = { name: "EmoLens Air", team: "Customer Care" };
+
 export const COLORS = {
-  bg: "#F4F6FA",
+  bg: "#F2F4F8",
   card: "#FFFFFF",
-  text: "#1B2233",
+  text: "#14213D",
   muted: "#6B7385",
-  primary: "#1E3A6E",
-  border: "#E2E6EE",
+  primary: "#0B2A5B",
+  primaryLight: "#E7EDF7",
+  accent: "#F28C28",
+  accentLight: "#FDEBD8",
+  border: "#E1E5EE",
 };
 
 // Explains in plain words which rule produced the result (shown under the prediction).

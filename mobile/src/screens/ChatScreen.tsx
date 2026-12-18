@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { Ionicons } from "@expo/vector-icons";
 import {
   ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View,
 } from "react-native";
@@ -6,7 +7,7 @@ import {
 import { chat, type AgentSummary, type ChatMessage, type Emotion, type Topic } from "../api";
 import TopicTag from "../components/TopicTag";
 import { moodOutcome } from "../mood";
-import { COLORS, EMOTION_STYLE } from "../theme";
+import { BRAND, COLORS, EMOTION_STYLE } from "../theme";
 
 // A chat bubble; customer messages carry the emotion the model detected.
 type Bubble = ChatMessage & {
@@ -14,7 +15,7 @@ type Bubble = ChatMessage & {
 };
 
 const WELCOME: Bubble = {
-  id: 0, role: "assistant", text: "Hi! I'm the airline support assistant. How can I help you today?",
+  id: 0, role: "assistant", text: `Hi! I'm the ${BRAND.name} virtual assistant. How can I help you with your trip today?`,
 };
 
 const SUGGESTIONS = [
@@ -117,7 +118,7 @@ export default function ChatScreen() {
           onPress={() => send()}
           disabled={loading || !text.trim()}
         >
-          <Text style={styles.sendText}>Send</Text>
+          <Ionicons name="send" size={18} color="#fff" />
         </Pressable>
       </View>
     </KeyboardAvoidingView>
@@ -129,8 +130,15 @@ function MessageBubble({ bubble }: { bubble: Bubble }) {
   const style = bubble.emotion ? EMOTION_STYLE[bubble.emotion] : null;
   return (
     <View style={[styles.bubbleWrap, mine ? styles.right : styles.left]}>
-      <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
-        <Text style={mine ? styles.mineText : styles.theirsText}>{bubble.text}</Text>
+      <View style={styles.bubbleLine}>
+        {!mine && (
+          <View style={styles.avatar}>
+            <Ionicons name="airplane" size={14} color="#fff" style={styles.avatarPlane} />
+          </View>
+        )}
+        <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
+          <Text style={mine ? styles.mineText : styles.theirsText}>{bubble.text}</Text>
+        </View>
       </View>
       {(style || bubble.topic) && (
         <View style={styles.tagRow}>
@@ -197,7 +205,12 @@ const styles = StyleSheet.create({
   bubbleWrap: { maxWidth: "82%", gap: 4 },
   left: { alignSelf: "flex-start", alignItems: "flex-start" },
   right: { alignSelf: "flex-end", alignItems: "flex-end" },
-  bubble: { borderRadius: 16, paddingVertical: 10, paddingHorizontal: 14 },
+  bubbleLine: { flexDirection: "row", alignItems: "flex-end", gap: 6 },
+  avatar: {
+    width: 26, height: 26, borderRadius: 13, backgroundColor: COLORS.accent, alignItems: "center", justifyContent: "center",
+  },
+  avatarPlane: { transform: [{ rotate: "-45deg" }] },
+  bubble: { flexShrink: 1, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 14 },
   mine: { backgroundColor: COLORS.primary, borderBottomRightRadius: 4 },
   theirs: { backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border, borderBottomLeftRadius: 4 },
   mineText: { color: "#fff", fontSize: 15 },
@@ -235,7 +248,6 @@ const styles = StyleSheet.create({
     flex: 1, maxHeight: 110, backgroundColor: COLORS.bg, borderRadius: 20, paddingHorizontal: 14,
     paddingTop: 10, paddingBottom: 10, fontSize: 15, color: COLORS.text,
   },
-  send: { backgroundColor: COLORS.primary, borderRadius: 20, paddingVertical: 10, paddingHorizontal: 16 },
-  sendText: { color: "#fff", fontSize: 15, fontWeight: "600" },
+  send: { backgroundColor: COLORS.accent, width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center" },
   dim: { opacity: 0.5 },
 });
