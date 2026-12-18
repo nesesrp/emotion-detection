@@ -6,6 +6,7 @@ import {
 
 import { getInbox, suggest, type InboxItem, type Suggestion } from "../api";
 import TopicTag from "../components/TopicTag";
+import { useAppState } from "../state";
 import { COLORS, EMOTION_STYLE } from "../theme";
 
 // Agent inbox: real customer tweets; tap one to get a reply draft that matches the customer's emotion and topic.
@@ -16,12 +17,16 @@ export default function InboxScreen() {
   const [error, setError] = useState<string | null>(null);
   const [replied, setReplied] = useState<Record<string, string>>({});
   const [open, setOpen] = useState<InboxItem | null>(null);
+  const { notify, record, settings } = useAppState();
 
   async function load() {
     setLoading(true);
     setError(null);
     try {
-      setItems(await getInbox());
+      const data = await getInbox();
+      setItems(data);
+      const urgent = data.filter((i) => i.emotion === "anger" || i.emotion === "fear").length;
+      if (urgent > 0) notify("urgent_inbox", `${urgent} urgent messages waiting`, "Angry or worried customers are waiting for a reply in the inbox.");
     } catch {
       setError("Could not reach the server. Is the backend running?");
     } finally {
@@ -46,7 +51,7 @@ export default function InboxScreen() {
         keyExtractor={(i) => i.id}
         contentContainerStyle={styles.list}
         renderItem={({ item }) => (
-          <InboxRow item={item} replied={!!replied[item.id]} onPress={() => setOpen(item)} />
+          <InboxRow item={item} replied={!!replied[item.id]} showTopic={settings.showTopics} onPress={() => setOpen(item)} />
         )}
       />
       {open && (
@@ -54,14 +59,18 @@ export default function InboxScreen() {
           item={open}
           sentText={replied[open.id]}
           onClose={() => setOpen(null)}
-          onSend={(text) => { setReplied((r) => ({ ...r, [open.id]: text })); setOpen(null); }}
+          useLlm={settings.useLlm}
+          showTopic={settings.showTopics}
+          onSend={(text) => { setReplied((r) => ({ ...r, [open.id]: text })); record({ inboxReplies: 1 }); setOpen(null); }}
         />
       )}
     </View>
   );
 }
 
-function InboxRow({ item, replied, onPress }: { item: InboxItem; replied: boolean; onPress: () => void }) {
+function InboxRow({ item, replied, showTopic, onPress }: {
+  item: InboxItem; replied: boolean; showTopic: boolean; onPress: () => void;
+}) {
   const style = EMOTION_STYLE[item.emotion];
   return (
     <Pressable style={({ pressed }) => [styles.row, replied && styles.rowDone, pressed && styles.pressed]} onPress={onPress}>
@@ -72,14 +81,14 @@ function InboxRow({ item, replied, onPress }: { item: InboxItem; replied: boolea
           {replied ? <Text style={styles.done}>✓ Replied</Text> : <Text style={styles.emo}>{style.emoji} {style.label}</Text>}
         </View>
         <Text style={styles.rowText} numberOfLines={2}>{item.text}</Text>
-        {item.topic && <TopicTag topic={item.topic} small />}
+        {showTopic && item.topic && <TopicTag topic={item.topic} small />}
       </View>
     </Pressable>
   );
 }
 
-function ReplySheet({ item, sentText, onClose, onSend }: {
-  item: InboxItem; sentText?: string; onClose: () => void; onSend: (text: string) => void;
+function ReplySheet({ item, sentText, useLlm, showTopic, onClose, onSend }: {
+  item: InboxItem; sentText?: string; useLlm: boolean; showTopic: boolean; onClose: () => void; onSend: (text: string) => void;
 }) {
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
   const [draft, setDraft] = useState(sentText ?? "");
@@ -90,7 +99,7 @@ function ReplySheet({ item, sentText, onClose, onSend }: {
     setLoading(true);
     setError(null);
     try {
-      const s = await suggest(item.text);
+      const s = await suggest(item.text, useLlm);
       setSuggestion(s);
       setDraft(s.draft);
     } catch {
@@ -119,7 +128,7 @@ function ReplySheet({ item, sentText, onClose, onSend }: {
               <View style={[styles.emoTag, { backgroundColor: style.color }]}>
                 <Text style={styles.emoTagText}>{style.emoji} {style.label}</Text>
               </View>
-              {item.topic && <TopicTag topic={item.topic} small />}
+              {showTopic && item.topic && <TopicTag topic={item.topic} small />}
             </View>
           </View>
 

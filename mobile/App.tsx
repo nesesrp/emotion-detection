@@ -7,17 +7,31 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import AnalyzeScreen from "./src/screens/AnalyzeScreen";
 import ChatScreen from "./src/screens/ChatScreen";
 import InboxScreen from "./src/screens/InboxScreen";
+import NotificationsScreen from "./src/screens/NotificationsScreen";
+import ProfileScreen from "./src/screens/ProfileScreen";
+import { AppStateProvider, useAppState } from "./src/state";
 import { BRAND, COLORS } from "./src/theme";
 
 const TABS = [
   { key: "analyze", label: "Analyze", icon: "analytics", title: "Message analysis" },
   { key: "chat", label: "Assistant", icon: "chatbubbles", title: "Virtual assistant" },
   { key: "inbox", label: "Inbox", icon: "mail-unread", title: "Agent inbox" },
+  { key: "profile", label: "Profile", icon: "person-circle", title: "Profile & settings" },
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 
 export default function App() {
+  return (
+    <AppStateProvider>
+      <Shell />
+    </AppStateProvider>
+  );
+}
+
+function Shell() {
   const [tab, setTab] = useState<Tab>("analyze");
+  const [showNotifications, setShowNotifications] = useState(false);
+  const { unread, profile } = useAppState();
   const current = TABS.find((t) => t.key === tab)!;
   return (
     <SafeAreaProvider>
@@ -32,9 +46,18 @@ export default function App() {
             <Text style={styles.brand}>{BRAND.name}</Text>
             <Text style={styles.tagline}>{BRAND.team} · {current.title}</Text>
           </View>
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>EmoLens AI</Text>
-          </View>
+          <Pressable onPress={() => setShowNotifications(true)} hitSlop={8} style={styles.bell}>
+            <Ionicons name={unread ? "notifications" : "notifications-outline"} size={24} color="#fff" />
+            {unread > 0 && (
+              <View style={styles.count}><Text style={styles.countText}>{unread > 9 ? "9+" : unread}</Text></View>
+            )}
+          </Pressable>
+          <Pressable onPress={() => setTab("profile")} hitSlop={8}
+            style={[styles.me, profile.status === "online" ? styles.meOnline : profile.status === "away" ? styles.meAway : styles.meOff]}>
+            <Text style={styles.meText}>
+              {profile.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?"}
+            </Text>
+          </Pressable>
         </View>
         <View style={styles.stripe} />
       </SafeAreaView>
@@ -44,7 +67,9 @@ export default function App() {
         <View style={[styles.body, tab !== "analyze" && styles.hidden]}><AnalyzeScreen /></View>
         <View style={[styles.body, tab !== "chat" && styles.hidden]}><ChatScreen /></View>
         <View style={[styles.body, tab !== "inbox" && styles.hidden]}><InboxScreen /></View>
+        <View style={[styles.body, tab !== "profile" && styles.hidden]}><ProfileScreen /></View>
       </View>
+      {showNotifications && <NotificationsScreen onClose={() => setShowNotifications(false)} />}
 
       <SafeAreaView style={styles.tabSafe} edges={["bottom"]}>
         <View style={styles.tabBar}>
@@ -79,8 +104,20 @@ const styles = StyleSheet.create({
   headerText: { flex: 1 },
   brand: { color: "#fff", fontSize: 20, fontWeight: "800", letterSpacing: 0.3 },
   tagline: { color: "#B9C6DE", fontSize: 12, marginTop: 1 },
-  badge: { borderRadius: 999, borderWidth: 1, borderColor: "#3D5A8A", paddingVertical: 3, paddingHorizontal: 8 },
-  badgeText: { color: "#B9C6DE", fontSize: 10, fontWeight: "700", letterSpacing: 0.5 },
+  bell: { padding: 2 },
+  count: {
+    position: "absolute", top: -4, right: -6, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4,
+    backgroundColor: COLORS.accent, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: COLORS.primary,
+  },
+  countText: { color: "#fff", fontSize: 10, fontWeight: "800" },
+  me: {
+    width: 34, height: 34, borderRadius: 17, backgroundColor: "#2A4A7F", alignItems: "center", justifyContent: "center",
+    borderWidth: 2,
+  },
+  meOnline: { borderColor: "#4CAF50" },
+  meAway: { borderColor: "#F2A900" },
+  meOff: { borderColor: "#8A94A6" },
+  meText: { color: "#fff", fontSize: 13, fontWeight: "800" },
   stripe: { height: 3, backgroundColor: COLORS.accent },
   root: { flex: 1, backgroundColor: COLORS.bg },
   body: { flex: 1 },

@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 import { predict, type Prediction } from "../api";
 import EmotionBars from "../components/EmotionBars";
 import TopicTag from "../components/TopicTag";
+import { useAppState } from "../state";
 import { COLORS, EMOTION_STYLE, RULE_TEXT } from "../theme";
 
 const EXAMPLES = [
@@ -18,6 +19,7 @@ export default function AnalyzeScreen() {
   const [result, setResult] = useState<Prediction | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { settings } = useAppState();
 
   async function analyze(input = text) {
     if (!input.trim()) return;
@@ -79,13 +81,13 @@ export default function AnalyzeScreen() {
               ? `confidence ${Math.round(result.emotion_scores[result.emotion] * 100)}%`
               : `sentiment model: ${result.sentiment} ${Math.round(result.sentiment_scores[result.sentiment] * 100)}%`}
           </Text>
-          {result.topic && (
+          {settings.showTopics && result.topic && (
             <View style={styles.routing}>
               <Text style={styles.routingLabel}>Topic and routing</Text>
               <TopicTag topic={result.topic} />
             </View>
           )}
-          <EmotionBars scores={result.emotion_scores} />
+          {settings.showScores && <EmotionBars scores={result.emotion_scores} />}
           <Text style={styles.rule}>{RULE_TEXT[result.rule] ?? result.rule}</Text>
         </View>
       )}

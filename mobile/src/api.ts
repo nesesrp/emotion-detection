@@ -80,11 +80,11 @@ export type AgentSummary = {
 };
 
 // The backend is stateless: send the whole conversation, get the reply and the emotion of the last message.
-export const chat = (messages: ChatMessage[]) =>
+export const chat = (messages: ChatMessage[], opts: { handoffAfter: number; useLlm: boolean }) =>
   request<ChatReply>("/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ messages }),
+    body: JSON.stringify({ messages, handoff_after: opts.handoffAfter, use_llm: opts.useLlm }),
   });
 
 // Agent inbox: real customer tweets (held-out test split) with emotion and topic.
@@ -107,9 +107,13 @@ export type Suggestion = {
 
 export const getInbox = () => request<InboxItem[]>("/inbox");
 
-export const suggest = (text: string) =>
+export const suggest = (text: string, useLlm: boolean) =>
   request<Suggestion>("/suggest", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text }),
+    body: JSON.stringify({ text, use_llm: useLlm }),
   });
+
+export type Health = { status: string; tweets: number; llm: string | null };
+
+export const getHealth = () => request<Health>("/health");

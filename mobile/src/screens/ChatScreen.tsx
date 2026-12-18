@@ -7,6 +7,7 @@ import {
 import { chat, type AgentSummary, type ChatMessage, type Emotion, type Topic } from "../api";
 import TopicTag from "../components/TopicTag";
 import { moodOutcome } from "../mood";
+import { useAppState } from "../state";
 import { BRAND, COLORS, EMOTION_STYLE } from "../theme";
 
 // A chat bubble; customer messages carry the emotion the model detected.
@@ -31,6 +32,8 @@ export default function ChatScreen() {
   const [error, setError] = useState<string | null>(null);
   const nextId = useRef(1);
   const list = useRef<FlatList<Bubble>>(null);
+  const lowNotified = useRef(false);
+  const { settings, notify, record } = useAppState();
 
   async function send(input = text) {
     const message = input.trim();
@@ -43,7 +46,10 @@ export default function ChatScreen() {
     setError(null);
     try {
       // The welcome line is UI only; the conversation sent to the backend starts with the customer.
-      const res = await chat(history.filter((b) => b.id !== WELCOME.id).map(({ role, text }) => ({ role, text })));
+      const res = await chat(
+        history.filter((b) => b.id !== WELCOME.id).map(({ role, text }) => ({ role, text })),
+        { handoffAfter: settings.handoffAfter, useLlm: settings.useLlm },
+      );
       setBubbles((prev) => [
         ...prev.map((b) => (b.id === userBubble.id ? { ...b, emotion: res.emotion, topic: res.topic } : b)),
         {
@@ -51,6 +57,18 @@ export default function ChatScreen() {
           template: res.source === "template", summary: res.agent_summary,
         },
       ]);
+      if (res.user_emotions.length === 1) record({ chats: 1 });
+      const alreadyHandedOver = bubbles.some((b) => b.handoff);
+      if (res.handoff && !alreadyHandedOver) {
+        record({ handoffs: 1 });
+        const dept = res.agent_summary?.department ?? "an agent";
+        notify("handoff", `Chat handed over to ${dept}`, res.agent_summary?.text ?? "An angry customer needs a human agent.");
+      }
+      const outcome = moodOutcome(res.user_emotions);
+      if (outcome && outcome.score <= 2 && !lowNotified.current) {
+        lowNotified.current = true;
+        notify("low_satisfaction", `Low satisfaction: ${outcome.title}`, `Estimated ${outcome.score}/5. ${outcome.detail}`);
+      }
     } catch {
       setError("Could not reach the server. Is the backend running?");
       setBubbles((prev) => prev.filter((b) => b.id !== userBubble.id));
@@ -61,6 +79,10 @@ export default function ChatScreen() {
   }
 
   function reset() {
+    // The chat ends here: keep its estimated satisfaction for the agent's daily stats.
+    const outcome = moodOutcome(userEmotions);
+    if (outcome) record({ satisfaction: outcome.score });
+    lowNotified.current = false;
     setBubbles([WELCOME]);
     setError(null);
   }
@@ -88,7 +110,7 @@ export default function ChatScreen() {
         contentContainerStyle={styles.listContent}
         onContentSizeChange={() => list.current?.scrollToEnd({ animated: true })}
         keyboardShouldPersistTaps="handled"
-        renderItem={({ item }) => <MessageBubble bubble={item} />}
+        renderItem={({ item }) => <MessageBubble bubble={item} showTopic={settings.showTopics} />}
         ListFooterComponent={
           <View style={styles.footer}>
             {!loading && <OutcomeCard emotions={userEmotions} />}
@@ -125,7 +147,7 @@ export default function ChatScreen() {
   );
 }
 
-function MessageBubble({ bubble }: { bubble: Bubble }) {
+function MessageBubble({ bubble, showTopic }: { bubble: Bubble; showTopic: boolean }) {
   const mine = bubble.role === "user";
   const style = bubble.emotion ? EMOTION_STYLE[bubble.emotion] : null;
   return (
@@ -140,14 +162,14 @@ function MessageBubble({ bubble }: { bubble: Bubble }) {
           <Text style={mine ? styles.mineText : styles.theirsText}>{bubble.text}</Text>
         </View>
       </View>
-      {(style || bubble.topic) && (
+      {(style || (showTopic && bubble.topic)) && (
         <View style={styles.tagRow}>
           {style && (
             <View style={[styles.tag, { backgroundColor: style.color }]}>
               <Text style={styles.tagText}>{style.emoji} {style.label}</Text>
             </View>
           )}
-          {bubble.topic && <TopicTag topic={bubble.topic} small />}
+          {showTopic && bubble.topic && <TopicTag topic={bubble.topic} small />}
         </View>
       )}
       {bubble.template && <Text style={styles.note}>Template reply (no LLM)</Text>}

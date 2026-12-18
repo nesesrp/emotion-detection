@@ -90,6 +90,8 @@ class ChatMessage(BaseModel):
 class ChatIn(BaseModel):
     messages: list[ChatMessage] = Field(..., min_length=1, max_length=30, examples=[[
         {"role": "user", "text": "My bag did not arrive and nobody is answering!"}]])
+    handoff_after: int = Field(chatbot.ANGER_HANDOFF, ge=2, le=5, description="angry messages in a row before handover")
+    use_llm: bool = Field(True, description="False: always use template replies")
 
 
 class ChatOut(BaseModel):
@@ -125,9 +127,9 @@ def chat(body: ChatIn):
     user_topics = topics.predict_topics(user_texts, [p["sentiment"] for p in predictions])
     last = predictions[-1]
     topic = conversation_topic(user_topics)
-    handoff = chatbot.should_handoff(user_emotions)
-    text, source = chatbot.reply(messages, last["emotion"], topic, handoff)
-    summary = chatbot.agent_summary(messages, user_emotions, topic) if handoff else None
+    handoff = chatbot.should_handoff(user_emotions, body.handoff_after)
+    text, source = chatbot.reply(messages, last["emotion"], topic, handoff, body.use_llm)
+    summary = chatbot.agent_summary(messages, user_emotions, topic, body.use_llm) if handoff else None
     return {"reply": text, "source": source, "emotion": last["emotion"], "sentiment": last["sentiment"],
             "emotion_scores": last["emotion_scores"], "rule": last["rule"], "topic": topic, "handoff": handoff,
             "agent_summary": summary, "user_emotions": user_emotions}
@@ -159,6 +161,7 @@ def inbox():
 
 class SuggestIn(BaseModel):
     text: str = Field(..., min_length=1, max_length=1000, examples=["@united my bag is lost since Monday, nobody calls back"])
+    use_llm: bool = True
 
 
 @app.post("/suggest")
@@ -168,5 +171,5 @@ def suggest(body: SuggestIn):
         raise HTTPException(422, "text is empty")
     pred = model.predict(text)
     topic = topics.predict_topic(text, pred["sentiment"])
-    draft, source = chatbot.draft_reply(text, pred["emotion"], topic)
+    draft, source = chatbot.draft_reply(text, pred["emotion"], topic, body.use_llm)
     return {"draft": draft, "source": source, "emotion": pred["emotion"], "sentiment": pred["sentiment"], "topic": topic}

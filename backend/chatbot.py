@@ -110,8 +110,8 @@ def _generate(system: str, contents) -> str:
     return text
 
 
-def _with_fallback(system: str, contents, fallback: str) -> tuple[str, str]:
-    if _client is not None:
+def _with_fallback(system: str, contents, fallback: str, use_llm: bool = True) -> tuple[str, str]:
+    if use_llm and _client is not None:
         try:
             return _generate(system, contents), "gemini"
         except (errors.APIError, ValueError) as e:
@@ -125,12 +125,12 @@ def _context(emotion: str, topic: dict | None) -> str:
 
 
 # --- public functions -------------------------------------------------------------------------------------
-def should_handoff(user_emotions: list[str]) -> bool:
-    last = user_emotions[-ANGER_HANDOFF:]
-    return len(last) == ANGER_HANDOFF and all(e == "anger" for e in last)
+def should_handoff(user_emotions: list[str], after: int = ANGER_HANDOFF) -> bool:
+    last = user_emotions[-after:]
+    return len(last) == after and all(e == "anger" for e in last)
 
 
-def reply(messages: list[dict], emotion: str, topic: dict | None, handoff: bool) -> tuple[str, str]:
+def reply(messages: list[dict], emotion: str, topic: dict | None, handoff: bool, use_llm: bool = True) -> tuple[str, str]:
     """Bot answer in the customer chat. Returns (text, source)."""
     if handoff:
         dept = topic["department"] if topic else "our support team"
@@ -139,19 +139,19 @@ def reply(messages: list[dict], emotion: str, topic: dict | None, handoff: bool)
         system = CHAT_SYSTEM + _context(emotion, topic)
     contents = [types.Content(role="user" if m["role"] == "user" else "model", parts=[types.Part(text=m["text"])])
                 for m in messages]
-    return _with_fallback(system, contents, _template(emotion, topic, handoff))
+    return _with_fallback(system, contents, _template(emotion, topic, handoff), use_llm)
 
 
-def draft_reply(text: str, emotion: str, topic: dict | None) -> tuple[str, str]:
+def draft_reply(text: str, emotion: str, topic: dict | None, use_llm: bool = True) -> tuple[str, str]:
     """Reply draft for a human agent answering one customer message. Returns (text, source)."""
     return _with_fallback(DRAFT_SYSTEM + _context(emotion, topic), f"Customer message:\n{text}",
-                          _template(emotion, topic))
+                          _template(emotion, topic), use_llm)
 
 
 BOOKING_REF = re.compile(r"\b(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{6}\b")
 
 
-def agent_summary(messages: list[dict], user_emotions: list[str], topic: dict | None) -> dict:
+def agent_summary(messages: list[dict], user_emotions: list[str], topic: dict | None, use_llm: bool = True) -> dict:
     """Handover note for the human agent. Facts (topic, emotions, booking ref) come from our models and a regex."""
     user_texts = [m["text"] for m in messages if m["role"] == "user"]
     refs = BOOKING_REF.findall(" ".join(user_texts))
@@ -159,7 +159,7 @@ def agent_summary(messages: list[dict], user_emotions: list[str], topic: dict | 
     issue = topic["label"].lower() if topic else "unclear"
     fallback = (f"The customer reports a problem about {issue} and has been angry for several messages. "
                 f"First message: \"{user_texts[0]}\"")
-    text, source = _with_fallback(SUMMARY_SYSTEM, transcript, fallback)
+    text, source = _with_fallback(SUMMARY_SYSTEM, transcript, fallback, use_llm)
     return {
         "text": text,
         "source": source,
