@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from emolens_model import EmoLens, ROOT  # noqa: E402
 
 OUT = ROOT / "data" / "predictions" / "tweets_with_emotion_final.csv"

@@ -16,6 +16,14 @@ export type Topic = {
   department: string;
 };
 
+// Word importance by occlusion: weight > 0 means the word supports the decision.
+export type Explanation = {
+  words: { word: string; weight: number }[];
+  target: string;
+  source: "emotion_model" | "sentiment_model";
+  base_probability: number;
+};
+
 export type Prediction = {
   text: string;
   emotion: Emotion;
@@ -24,15 +32,17 @@ export type Prediction = {
   sentiment_scores: Record<string, number>;
   rule: string;
   topic: Topic | null;
+  explanation?: Explanation | null;
+  priority?: Priority;
 };
 
-export type Stats = {
-  airline: string;
-  tweets: number;
-  emotions: Scores;
-  negative_tweet_emotions: Scores;
-  top_complaints: { reason: string; count: number; emotions: Scores }[];
-  by_airline: Record<string, Scores> | null;
+// Rule-based urgency (0-100): 0.6 x negativity + 0.4 x topic urgency (see backend/priority.py).
+export type Priority = {
+  score: number;
+  level: "high" | "medium" | "low";
+  negativity: number;
+  negativity_source: "emotion_model" | "sentiment_model";
+  topic_urgency: number;
 };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -41,19 +51,25 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json();
 }
 
-export const predict = (text: string) =>
-  request<Prediction>("/predict", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text }),
-  });
+const post = (body: unknown): RequestInit => ({
+  method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+});
 
-export const getAirlines = () => request<string[]>("/airlines");
-
-export const getStats = (airline?: string) =>
-  request<Stats>(airline ? `/stats?airline=${encodeURIComponent(airline)}` : "/stats");
+// Emotion, topic and word-level explanation of one message.
+export const predict = (text: string) => request<Prediction>("/predict", post({ text, explain: true }));
 
 export type ChatMessage = { role: "user" | "assistant"; text: string };
+
+// Handover note, filled when the bot hands the chat over to a human agent.
+export type AgentSummary = {
+  text: string;
+  source: "gemini" | "template";
+  topic: string | null;
+  department: string;
+  emotion_trail: Emotion[];
+  booking_reference: string | null;
+  customer_messages: number;
+};
 
 export type ChatReply = {
   reply: string;
@@ -66,54 +82,19 @@ export type ChatReply = {
   handoff: boolean;
   agent_summary: AgentSummary | null;
   user_emotions: Emotion[];
+  actions: string[];
 };
 
-// Handover note for the human agent, filled when the bot hands the chat over.
-export type AgentSummary = {
-  text: string;
-  source: "gemini" | "template";
-  topic: string | null;
-  department: string;
-  emotion_trail: Emotion[];
-  booking_reference: string | null;
-  customer_messages: number;
-};
+// Send the whole conversation, get the reply, the emotion of the last message and one-tap actions.
+// After a handover, `agent` makes the reply come from the human agent instead of the bot.
+export const chat = (
+  messages: ChatMessage[],
+  opts: { handoffAfter: number; useLlm: boolean; agent?: { name: string; department: string }; customerName?: string },
+) => request<ChatReply>("/chat", post({
+  messages, handoff_after: opts.handoffAfter, use_llm: opts.useLlm, agent: opts.agent,
+  customer_name: opts.customerName || undefined,
+}));
 
-// The backend is stateless: send the whole conversation, get the reply and the emotion of the last message.
-export const chat = (messages: ChatMessage[], opts: { handoffAfter: number; useLlm: boolean }) =>
-  request<ChatReply>("/chat", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ messages, handoff_after: opts.handoffAfter, use_llm: opts.useLlm }),
-  });
-
-// Agent inbox: real customer tweets (held-out test split) with emotion and topic.
-export type InboxItem = {
-  id: string;
-  airline: string;
-  text: string;
-  emotion: Emotion;
-  sentiment: "negative" | "neutral" | "positive";
-  topic: Topic | null;
-};
-
-export type Suggestion = {
-  draft: string;
-  source: "gemini" | "template";
-  emotion: Emotion;
-  sentiment: "negative" | "neutral" | "positive";
-  topic: Topic | null;
-};
-
-export const getInbox = () => request<InboxItem[]>("/inbox");
-
-export const suggest = (text: string, useLlm: boolean) =>
-  request<Suggestion>("/suggest", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text, use_llm: useLlm }),
-  });
-
-export type Health = { status: string; tweets: number; llm: string | null };
+export type Health = { status: string; llm: string | null };
 
 export const getHealth = () => request<Health>("/health");

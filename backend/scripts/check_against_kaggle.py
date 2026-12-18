@@ -5,7 +5,7 @@ from pathlib import Path
 import pandas as pd
 from sklearn.metrics import f1_score
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from emolens_model import EmoLens, ROOT  # noqa: E402
 
 df = pd.read_csv(ROOT / "data" / "test" / "airline_test.csv")

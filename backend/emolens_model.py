@@ -59,6 +59,46 @@ class EmoLens:
     def predict(self, text):
         return self.predict_batch([text])[0]
 
+    def explain(self, text, pred, max_words=60):
+        """Word importance by occlusion: drop one word at a time and measure how much the
+        probability behind the final decision falls. weight > 0: the word supports the decision.
+
+        The explained probability follows the decision rule: for rule "model" it is the emotion
+        model's 5-class probability of the predicted emotion; when the sentiment model decided
+        (surprise resolution, sentiment check) it is the sentiment model's probability of that sentiment.
+        """
+        spans = [m for m in re.finditer(r"\S+", text)][:max_words]
+        words = [m.group() for m in spans]
+        skip = [w.startswith("@") or w.startswith("http") for w in words]
+        by_sentiment = pred["rule"] != "model"
+        if by_sentiment:
+            model, tok, labels = self.sent, self.sent_tok, self.sent_labels
+            target = pred["sentiment"]
+        else:
+            model, tok, labels = self.emo, self.emo_tok, self.emo_labels
+            target = pred["emotion"]
+
+        def score(batch):
+            probs = self._probs(model, tok, [clean(t) or "." for t in batch]).tolist()
+            out = []
+            for row in probs:
+                p = dict(zip(labels, row))
+                out.append(p[target] if by_sentiment else sum(v for k, v in p.items() if MERGE[k] == target))
+            return out
+
+        variants = [text] + [text[:m.start()] + text[m.end():] for m, s in zip(spans, skip) if not s]
+        scores = []
+        for i in range(0, len(variants), 64):
+            scores += score(variants[i:i + 64])
+        base, rest = scores[0], iter(scores[1:])
+        weights = [0.0 if s else round(base - next(rest), 4) for s in skip]
+        return {
+            "words": [{"word": w, "weight": wt} for w, wt in zip(words, weights)],
+            "target": target,
+            "source": "sentiment_model" if by_sentiment else "emotion_model",
+            "base_probability": round(base, 4),
+        }
+
     def _decide(self, p7, ps):
         p7 = dict(zip(self.emo_labels, p7))
         ps = dict(zip(self.sent_labels, ps))

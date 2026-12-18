@@ -1,8 +1,27 @@
-# EmoLens: Emotion Detection for Airline Customer Messages
+# EmoLens: Emotion and Sentiment Analysis of Airline Customer Tweets for Customer Support
 
-EmoLens detects the emotion of a customer message sent to an airline (**anger, sadness, fear, joy, neutral**).
-It is a DistilBERT model served by a FastAPI backend and used from a React Native (Expo) mobile app.
-An emotion-aware customer assistant chatbot is planned as the next step.
+EmoLens detects the emotion of a customer message sent to an airline (**anger, sadness, fear, joy, neutral**) and uses it
+to change how a customer assistant behaves. DistilBERT models run in a FastAPI backend; the assistant is a
+React Native (Expo) mobile app for a fictional airline, EmoLens Air.
+
+## The app
+
+One job: an airline assistant that answers according to the customer's emotion.
+
+- **Chat**: the same problem gets a different reply in a different mood. Anger: one short apology and a hand-over to a
+  human agent at once. Fear: calm, step-by-step. Sadness: empathy and the option to request compensation. Joy: a short
+  thank-you. A strip over the chat shows the emotion of each message and an estimated satisfaction (1-5 stars).
+  The topic model adds one-tap actions under the reply ("Track my bag", "Rebook flight", "Request refund"...).
+  With demo mode on, tapping "why?" under a message shows the words behind its emotion.
+- **Analyze**: one message in detail: the probability of each emotion, topic and confidence, word highlighting and a
+  priority score.
+- **History**: past chats with topic, first and last emotion, hand-over and estimated satisfaction; ships with 5 sample chats.
+- **Settings**: name (used in greetings), reply mode (Gemini or templates), hand-over threshold, demo mode, notifications,
+  model results.
+
+Replies are written by Gemini (`gemini-3.5-flash-lite`, free tier) with an emotion- and topic-specific instruction;
+without an API key, or when the call fails, fixed templates are used. Emotion, topic and priority always come from our
+own models.
 
 ## Datasets
 
@@ -118,6 +137,17 @@ Emotion of negative tweets by complaint reason:
 
 Complaints about people (flight attendants, customer service) carry the most anger. Luggage and cancellation problems carry the most sadness.
 
+### 6. Complaint topic model
+
+TF-IDF (words 1-2 + characters 3-5) and Logistic Regression (balanced class weights, C = 0.5), trained on the
+`negativereason` of negative airline tweets, 9 topics, each mapped to a department (baggage → Baggage Services, ...).
+Test (n = 1,357): Accuracy 0.630, Macro F1 0.585. F1: baggage 0.755, delay 0.735, cancellation 0.719,
+customer service 0.697, booking 0.517, other 0.503, flight experience 0.493, crew 0.448, airport 0.394.
+
+The dataset text has an artifact: "cancel" and "late" were replaced by the labels "Cancelled Flight" and "Late Flight"
+("Cancelled Flightled", "Late Flightr") in 1,471 tweets, which leaks the label into the text. `undo_artifact` restores
+the words before the topic model is trained.
+
 ## Final decision rule
 
 1. Model B gives probabilities for 7 Ekman emotions. They are merged into 5 classes: anger + disgust → anger, neutral + surprise → neutral.
@@ -126,6 +156,19 @@ Complaints about people (flight attendants, customer service) carry the most ang
 
 The 0.3 threshold was chosen on the airline validation split. The rule is implemented in `backend/emolens_model.py`.
 
+### In the app
+
+- **Hand-over**: the chat goes to a human agent at the first angry message (1-5 in settings) when the anger is certain:
+  found by the emotion model itself, or decided by the sentiment model with P(negative) ≥ 0.6. A plain question such as
+  "Where is my bag?" gets anger from the surprise rule with P(negative) 0.31 and is not handed over.
+- **Topic of a conversation**: the most confident specific topic over the customer's messages.
+- **Explanation**: occlusion. Each word is removed in turn and the drop in the probability behind the decision is its
+  weight (emotion model, or sentiment model when that one decided).
+- **Priority score** (rule-based, there is no urgency label in the data): 100 × (0.6 × negativity + 0.4 × topic urgency),
+  negativity = max(emotion model anger + fear + sadness, sentiment model P(negative)). High ≥ 70, medium ≥ 40.
+- **Estimated satisfaction**: valence of the first and last customer message (anger, fear, sadness −1, neutral 0, joy +1);
+  score = clamp(3 + 2 × last + sign(last − first), 1, 5).
+
 ## Repository layout
 
 ```
@@ -133,11 +176,15 @@ notebooks/
   01_emolens_eda_baseline.ipynb     data exploration + TF-IDF / Logistic Regression baseline
   02_emolens_training_kaggle.ipynb  DistilBERT training and experiments (Kaggle, GPU T4)
 backend/
-  emolens_model.py                  loads both models, applies the decision rule
-  main.py                           FastAPI app: /predict, /stats, /airlines, /health
-  label_all_tweets.py               labels all airline tweets once (used by /stats)
-  check_against_kaggle.py           checks that local results match the Kaggle results
-mobile/                             Expo (React Native, TypeScript) app: Analyze screen
+  main.py                           FastAPI app: /chat, /predict, /health
+  emolens_model.py                  loads both models, applies the decision rule, word-level explanation
+  chatbot.py                        emotion-specific replies (Gemini or templates), actions, hand-over note
+  topics.py, train_topic_model.py   complaint topic model and its training
+  priority.py                       priority score
+  scripts/label_all_tweets.py       labels all airline tweets once
+  scripts/emotion_by_complaint.py   emotion by complaint reason and by airline (section 5)
+  scripts/check_against_kaggle.py   checks that local results match the Kaggle results
+mobile/                             Expo (React Native, TypeScript) app: Chat, Analyze, History, Settings
 data/README.md                      datasets, splits and label mapping
 ```
 
@@ -148,7 +195,8 @@ Data and trained models are not in the repository. See `data/README.md` for wher
 ```bash
 # backend
 python -m venv .venv-bert && .venv-bert/bin/pip install -r backend/requirements.txt
-.venv-bert/bin/python backend/label_all_tweets.py
+cp backend/.env.example backend/.env    # optional: add a Gemini API key; without it the assistant uses templates
+.venv-bert/bin/python backend/train_topic_model.py
 .venv-bert/bin/uvicorn main:app --app-dir backend --host 0.0.0.0 --port 8000   # docs: http://localhost:8000/docs
 
 # mobile app (phone and computer on the same Wi-Fi, Expo Go installed on the phone)
@@ -159,3 +207,8 @@ cd mobile && npm install && npx expo start    # scan the QR code, or press "i" f
 
 - The airline tweets have no emotion labels, so evaluation on them is indirect, through sentiment.
 - The surprise and sentiment check rules are tuned for airline messages. On general tweets they cost a little: SemEval 5-class Macro F1 goes from 0.550 to 0.541.
+- The emotion model relies on explicit emotion words. Without them it is less reliable, e.g. "on hold for two hours and
+  you hung up on me. Again." is labelled sadness, and irony ("Great, another 5 hour delay, thanks!") is read as joy.
+- Mixed feelings are hard to see: the model tends to give one emotion a high probability.
+- The priority weights and the hand-over threshold are design choices, not learned from data.
+- EmoLens Air is fictional: action buttons only confirm a request, there is no booking system behind them.

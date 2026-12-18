@@ -2,42 +2,54 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Notifications from "expo-notifications";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
-// App-wide state: agent profile, settings, today's stats and notifications. Everything is saved on the phone.
+import type { AgentSummary, Emotion, Topic } from "./api";
+import SAMPLES from "./samples.json";
 
-export type AgentStatus = "online" | "away" | "offline";
-export type Profile = { name: string; role: string; department: string; status: AgentStatus };
+// App-wide state, saved on the phone: the passenger's profile, settings and the conversation history.
+
+export type Profile = { firstName: string; lastName: string };
 
 export type Settings = {
-  systemNotifications: boolean;   // phone banners, not only the in-app list
+  useLlm: boolean;                // Gemini replies; off = fixed template replies
+  handoffAfter: number;           // angry customer messages in a row before a human agent joins (1-5; 1 = at once)
+  demoMode: boolean;              // show emotion strip, emotion tags, stars and word highlighting
+  showSuggestions: boolean;       // ready-made example messages in an empty chat
   notifyHandoff: boolean;
   notifyLowSatisfaction: boolean;
-  notifyUrgentInbox: boolean;
-  handoffAfter: number;           // angry customer messages in a row before the bot hands over
-  useLlm: boolean;                // Gemini replies; off = template replies
-  showScores: boolean;            // emotion bars on the Analyze screen
-  showTopics: boolean;            // topic / department tags
 };
 
-export type Stats = { chats: number; handoffs: number; inboxReplies: number; satisfaction: number[] };
-
-export type NotificationKind = "handoff" | "low_satisfaction" | "urgent_inbox" | "test";
-export type AppNotification = { id: string; kind: NotificationKind; title: string; body: string; time: number; read: boolean };
-
-const DEFAULTS = {
-  profile: { name: "Support Agent", role: "Customer Care Agent", department: "Customer Relations", status: "online" } as Profile,
-  settings: {
-    systemNotifications: true, notifyHandoff: true, notifyLowSatisfaction: true, notifyUrgentInbox: true,
-    handoffAfter: 2, useLlm: true, showScores: true, showTopics: true,
-  } as Settings,
-  stats: { chats: 0, handoffs: 0, inboxReplies: 0, satisfaction: [] } as Stats,
-  notifications: [] as AppNotification[],
+// One chat bubble. Customer messages carry the emotion the model detected.
+export type Bubble = {
+  id: number;
+  role: "user" | "assistant" | "agent";
+  text: string;
+  emotion?: Emotion | null;
+  topic?: Topic | null;
+  template?: boolean;             // written from a template, not by Gemini
+  actions?: string[];             // one-tap actions offered under a reply
+  action?: boolean;               // a user bubble created by tapping an action
+  demo?: boolean;                 // simulated result of an action (no real airline system behind it)
+  summary?: AgentSummary | null;  // handover card: a human agent is joining
+  agentName?: string;
 };
-type Saved = typeof DEFAULTS;
-const KEY = "emolens-state-v1";
 
-const KIND_SETTING: Record<NotificationKind, keyof Settings | null> = {
-  handoff: "notifyHandoff", low_satisfaction: "notifyLowSatisfaction", urgent_inbox: "notifyUrgentInbox", test: null,
+export type Conversation = {
+  id: string;
+  startedAt: number;
+  updatedAt: number;
+  bubbles: Bubble[];
+  topic: Topic | null;
+  emotions: Emotion[];
+  agent: { name: string; department: string } | null;
+  sample?: boolean;               // shipped example, not a real chat
 };
+
+const DEFAULT_SETTINGS: Settings = {
+  useLlm: true, handoffAfter: 1, demoMode: true, showSuggestions: true, notifyHandoff: true, notifyLowSatisfaction: true,
+};
+const EMPTY_PROFILE: Profile = { firstName: "", lastName: "" };
+const SAMPLE_CHATS = SAMPLES as unknown as Conversation[];
+const KEY = "emolens-chat-v2";
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -45,35 +57,46 @@ Notifications.setNotificationHandler({
   }),
 });
 
+type Saved = { profile: Profile; settings: Settings; history: Conversation[]; samplesSeeded: boolean; handoffV2?: boolean };
+
 type Ctx = Saved & {
-  updateProfile: (p: Partial<Profile>) => void;
+  ready: boolean;
   updateSettings: (s: Partial<Settings>) => void;
-  record: (s: Partial<Record<"chats" | "handoffs" | "inboxReplies", number>> & { satisfaction?: number }) => void;
-  resetStats: () => void;
-  notify: (kind: NotificationKind, title: string, body: string) => void;
-  markAllRead: () => void;
-  clearNotifications: () => void;
-  unread: number;
+  updateProfile: (p: Partial<Profile>) => void;
+  fullName: string;               // "" when not set
+  saveConversation: (c: Conversation) => void;   // add or update by id
+  clearHistory: () => void;
+  loadSamples: () => void;
+  notify: (kind: "handoff" | "low_satisfaction", title: string, body: string) => void;
 };
 
 const AppStateContext = createContext<Ctx | null>(null);
 
 export function AppStateProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<Saved>(DEFAULTS);
+  // First start: the history comes with sample chats, so the History tab is not empty in a demo.
+  const [state, setState] = useState<Saved>({
+    profile: EMPTY_PROFILE, settings: DEFAULT_SETTINGS, history: SAMPLE_CHATS, samplesSeeded: true,
+  });
+  const [ready, setReady] = useState(false);
   const loaded = useRef(false);
 
   useEffect(() => {
     AsyncStorage.getItem(KEY).then((raw) => {
       if (raw) {
         const saved = JSON.parse(raw) as Partial<Saved>;
+        // Samples are added once; after "Reset data" they only come back with "Load sample chats".
+        const history = saved.history ?? [];
         setState({
-          profile: { ...DEFAULTS.profile, ...saved.profile },
-          settings: { ...DEFAULTS.settings, ...saved.settings },
-          stats: { ...DEFAULTS.stats, ...saved.stats },
-          notifications: saved.notifications ?? [],
+          profile: { ...EMPTY_PROFILE, ...saved.profile },
+          // v2: the default became "hand over at the first angry message"; older phones still had 2.
+          settings: { ...DEFAULT_SETTINGS, ...saved.settings, ...(saved.handoffV2 ? {} : { handoffAfter: 1 }) },
+          handoffV2: true,
+          history: saved.samplesSeeded ? history : [...history.filter((h) => !h.sample), ...SAMPLE_CHATS],
+          samplesSeeded: true,
         });
       }
       loaded.current = true;
+      setReady(true);
     });
   }, []);
 
@@ -81,38 +104,26 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     if (loaded.current) AsyncStorage.setItem(KEY, JSON.stringify(state));
   }, [state]);
 
-  // Ask for permission once, when phone banners are on.
+  const anyNotifications = state.settings.notifyHandoff || state.settings.notifyLowSatisfaction;
   useEffect(() => {
-    if (state.settings.systemNotifications) Notifications.requestPermissionsAsync().catch(() => {});
-  }, [state.settings.systemNotifications]);
+    if (anyNotifications) Notifications.requestPermissionsAsync().catch(() => {});
+  }, [anyNotifications]);
 
   const ctx: Ctx = {
     ...state,
-    unread: state.notifications.filter((n) => !n.read).length,
-    updateProfile: (p) => setState((s) => ({ ...s, profile: { ...s.profile, ...p } })),
+    ready,
     updateSettings: (p) => setState((s) => ({ ...s, settings: { ...s.settings, ...p } })),
-    record: ({ satisfaction, ...counts }) =>
-      setState((s) => ({
-        ...s,
-        stats: {
-          chats: s.stats.chats + (counts.chats ?? 0),
-          handoffs: s.stats.handoffs + (counts.handoffs ?? 0),
-          inboxReplies: s.stats.inboxReplies + (counts.inboxReplies ?? 0),
-          satisfaction: satisfaction ? [...s.stats.satisfaction, satisfaction] : s.stats.satisfaction,
-        },
-      })),
-    resetStats: () => setState((s) => ({ ...s, stats: DEFAULTS.stats })),
+    updateProfile: (p) => setState((s) => ({ ...s, profile: { ...s.profile, ...p } })),
+    fullName: `${state.profile.firstName.trim()} ${state.profile.lastName.trim()}`.trim(),
+    saveConversation: (c) => setState((s) => ({ ...s, history: [c, ...s.history.filter((h) => h.id !== c.id)] })),
+    clearHistory: () => setState((s) => ({ ...s, history: [] })),
+    loadSamples: () => setState((s) => ({
+      ...s, history: [...s.history.filter((h) => !h.sample), ...SAMPLE_CHATS],
+    })),
     notify: (kind, title, body) => {
-      const setting = KIND_SETTING[kind];
-      if (setting && !state.settings[setting]) return;
-      const item: AppNotification = { id: `${Date.now()}-${Math.random()}`, kind, title, body, time: Date.now(), read: false };
-      setState((s) => ({ ...s, notifications: [item, ...s.notifications].slice(0, 50) }));
-      if (state.settings.systemNotifications) {
-        Notifications.scheduleNotificationAsync({ content: { title, body }, trigger: null }).catch(() => {});
-      }
+      const on = kind === "handoff" ? state.settings.notifyHandoff : state.settings.notifyLowSatisfaction;
+      if (on) Notifications.scheduleNotificationAsync({ content: { title, body }, trigger: null }).catch(() => {});
     },
-    markAllRead: () => setState((s) => ({ ...s, notifications: s.notifications.map((n) => ({ ...n, read: true })) })),
-    clearNotifications: () => setState((s) => ({ ...s, notifications: [] })),
   };
 
   return <AppStateContext.Provider value={ctx}>{children}</AppStateContext.Provider>;

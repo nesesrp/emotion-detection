@@ -1,0 +1,435 @@
+[
+ {
+  "id": "sample-1",
+  "startedAt": 1797316800000,
+  "updatedAt": 1797317040000,
+  "bubbles": [
+   {
+    "id": 0,
+    "role": "assistant",
+    "text": "Hi! I'm the EmoLens Air virtual assistant. How can I help you with your trip today?"
+   },
+   {
+    "id": 1,
+    "role": "user",
+    "text": "You lost my bag AGAIN, booking AB12CD. Worst airline ever!",
+    "emotion": "anger",
+    "topic": {
+     "topic": "baggage",
+     "confidence": 0.7831,
+     "label": "Baggage",
+     "emoji": "🧳",
+     "department": "Baggage Services"
+    }
+   },
+   {
+    "id": 2,
+    "role": "assistant",
+    "text": "I am truly sorry this happened with your baggage. Please provide your booking reference so our Baggage Services team can investigate this immediately.",
+    "template": false,
+    "actions": [
+     "Track my bag",
+     "Report a missing bag"
+    ],
+    "summary": null
+   },
+   {
+    "id": 3,
+    "role": "user",
+    "text": "Nobody answers the phone, this is ridiculous!",
+    "emotion": "anger",
+    "topic": {
+     "topic": "baggage",
+     "confidence": 0.7831,
+     "label": "Baggage",
+     "emoji": "🧳",
+     "department": "Baggage Services"
+    }
+   },
+   {
+    "id": 4,
+    "role": "assistant",
+    "text": "I am so sorry for the frustration and inconvenience this has caused. I am connecting you to a human agent from our Baggage Services team right now, who will join the chat shortly to help sort this out.",
+    "template": false,
+    "actions": [],
+    "summary": {
+     "text": "The customer reports a problem about baggage and has been angry for several messages. First message: \"You lost my bag AGAIN, booking AB12CD. Worst airline ever!\"",
+     "source": "template",
+     "topic": "Baggage",
+     "department": "Baggage Services",
+     "emotion_trail": [
+      "anger",
+      "anger"
+     ],
+     "booking_reference": "AB12CD",
+     "customer_messages": 2
+    }
+   },
+   {
+    "id": 5,
+    "role": "agent",
+    "agentName": "Alex",
+    "text": "Hi, I'm Alex from Baggage Services. I've read your conversation about booking AB12CD. I'm sorry for the trouble, I'll take it from here."
+   },
+   {
+    "id": 6,
+    "role": "user",
+    "text": "Ok. Please just make sure it gets to my hotel today.",
+    "emotion": "joy",
+    "topic": {
+     "topic": "baggage",
+     "confidence": 0.7831,
+     "label": "Baggage",
+     "emoji": "🧳",
+     "department": "Baggage Services"
+    }
+   },
+   {
+    "id": 7,
+    "role": "agent",
+    "text": "I'm so glad to hear that everything is sorted out and your bag is on its way to you! Thank you so much for your patience while we got this resolved.",
+    "template": false,
+    "actions": [],
+    "summary": null,
+    "agentName": "Alex"
+   }
+  ],
+  "topic": {
+   "topic": "baggage",
+   "confidence": 0.7831,
+   "label": "Baggage",
+   "emoji": "🧳",
+   "department": "Baggage Services"
+  },
+  "emotions": [
+   "anger",
+   "anger",
+   "joy"
+  ],
+  "agent": {
+   "name": "Alex",
+   "department": "Baggage Services"
+  },
+  "sample": true
+ },
+ {
+  "id": "sample-2",
+  "startedAt": 1797347100000,
+  "updatedAt": 1797347340000,
+  "bubbles": [
+   {
+    "id": 0,
+    "role": "assistant",
+    "text": "Hi! I'm the EmoLens Air virtual assistant. How can I help you with your trip today?"
+   },
+   {
+    "id": 1,
+    "role": "user",
+    "text": "I'm scared I'll miss my connecting flight in Frankfurt, my first flight is delayed",
+    "emotion": "fear",
+    "topic": {
+     "topic": "delay",
+     "confidence": 0.7489,
+     "label": "Delay",
+     "emoji": "⏰",
+     "department": "Flight Operations"
+    }
+   },
+   {
+    "id": 2,
+    "role": "assistant",
+    "text": "Please don't worry, this can certainly be sorted out for you. Here is what happens next:\n\n1. Please share your booking reference with me.\n2. Our Flight Operations team will review your connection and secure your onward travel.\n3. You will receive updated options and assistance as soon as they review your details.",
+    "template": false,
+    "actions": [
+     "New departure time",
+     "Rebook flight"
+    ],
+    "summary": null
+   },
+   {
+    "id": 3,
+    "role": "user",
+    "text": "My booking reference is QX7P2L",
+    "emotion": "neutral",
+    "topic": {
+     "topic": "delay",
+     "confidence": 0.7489,
+     "label": "Delay",
+     "emoji": "⏰",
+     "department": "Flight Operations"
+    }
+   },
+   {
+    "id": 4,
+    "role": "assistant",
+    "text": "Thanks for your message. Please share your booking reference and flight number so we can check the latest status for you.",
+    "template": true,
+    "actions": [
+     "New departure time",
+     "Rebook flight"
+    ],
+    "summary": null
+   },
+   {
+    "id": 5,
+    "role": "user",
+    "text": "Thank you, that really helps!",
+    "emotion": "joy",
+    "topic": {
+     "topic": "delay",
+     "confidence": 0.7489,
+     "label": "Delay",
+     "emoji": "⏰",
+     "department": "Flight Operations"
+    }
+   },
+   {
+    "id": 6,
+    "role": "assistant",
+    "text": "You are very welcome! We are so glad we could help ease your mind today. Have a wonderful and smooth rest of your journey with EmoLens Air!",
+    "template": false,
+    "actions": [],
+    "summary": null
+   }
+  ],
+  "topic": {
+   "topic": "delay",
+   "confidence": 0.7489,
+   "label": "Delay",
+   "emoji": "⏰",
+   "department": "Flight Operations"
+  },
+  "emotions": [
+   "fear",
+   "neutral",
+   "joy"
+  ],
+  "agent": null,
+  "sample": true
+ },
+ {
+  "id": "sample-3",
+  "startedAt": 1797409200000,
+  "updatedAt": 1797409440000,
+  "bubbles": [
+   {
+    "id": 0,
+    "role": "assistant",
+    "text": "Hi! I'm the EmoLens Air virtual assistant. How can I help you with your trip today?"
+   },
+   {
+    "id": 1,
+    "role": "user",
+    "text": "My flight was cancelled and I'm going to miss my best friend's wedding",
+    "emotion": "sadness",
+    "topic": {
+     "topic": "cancellation",
+     "confidence": 0.9583,
+     "label": "Cancellation",
+     "emoji": "❌",
+     "department": "Rebooking Desk"
+    }
+   },
+   {
+    "id": 2,
+    "role": "assistant",
+    "text": "I am so deeply sorry that your flight was cancelled, especially knowing how much it means to be there for your best friend's wedding. I can only imagine how heartbreaking this is for you. To help get this sorted out, could you please provide your booking reference so our Rebooking Desk team can assist you? You are also welcome to submit a request for compensation or a goodwill gesture through our team.",
+    "template": false,
+    "actions": [
+     "Rebook flight",
+     "Request refund",
+     "Request compensation"
+    ],
+    "summary": null
+   },
+   {
+    "id": 3,
+    "role": "user",
+    "text": "Booking TR4K9M. I'm just so disappointed",
+    "emotion": "sadness",
+    "topic": {
+     "topic": "cancellation",
+     "confidence": 0.9583,
+     "label": "Cancellation",
+     "emoji": "❌",
+     "department": "Rebooking Desk"
+    }
+   },
+   {
+    "id": 4,
+    "role": "assistant",
+    "text": "I completely understand how heartbreaking this disappointment must be, especially missing such a momentous day with your best friend. Thank you for sharing your booking reference, TR4K9M; I have passed your details along to our Rebooking Desk team so they can handle your case right away. Please know they will do everything they can to assist you with the next steps.",
+    "template": false,
+    "actions": [
+     "Rebook flight",
+     "Request refund",
+     "Request compensation"
+    ],
+    "summary": null
+   },
+   {
+    "id": 5,
+    "role": "user",
+    "text": "Ok, thank you for understanding",
+    "emotion": "joy",
+    "topic": {
+     "topic": "cancellation",
+     "confidence": 0.9583,
+     "label": "Cancellation",
+     "emoji": "❌",
+     "department": "Rebooking Desk"
+    }
+   },
+   {
+    "id": 6,
+    "role": "assistant",
+    "text": "You're very welcome, and we truly appreciate your kindness. Wishing you all the best, and I hope you still get to celebrate this special milestone with your friend!",
+    "template": false,
+    "actions": [],
+    "summary": null
+   }
+  ],
+  "topic": {
+   "topic": "cancellation",
+   "confidence": 0.9583,
+   "label": "Cancellation",
+   "emoji": "❌",
+   "department": "Rebooking Desk"
+  },
+  "emotions": [
+   "sadness",
+   "sadness",
+   "joy"
+  ],
+  "agent": null,
+  "sample": true
+ },
+ {
+  "id": "sample-4",
+  "startedAt": 1797505800000,
+  "updatedAt": 1797506040000,
+  "bubbles": [
+   {
+    "id": 0,
+    "role": "assistant",
+    "text": "Hi! I'm the EmoLens Air virtual assistant. How can I help you with your trip today?"
+   },
+   {
+    "id": 1,
+    "role": "user",
+    "text": "The crew on my flight to Rome was wonderful, thank you!",
+    "emotion": "joy",
+    "topic": null
+   },
+   {
+    "id": 2,
+    "role": "assistant",
+    "text": "We are so glad to hear you had a wonderful flight to Rome with us! Thank you for sharing such kind words, and we look forward to welcoming you aboard again soon.",
+    "template": false,
+    "actions": [],
+    "summary": null
+   }
+  ],
+  "topic": null,
+  "emotions": [
+   "joy"
+  ],
+  "agent": null,
+  "sample": true
+ },
+ {
+  "id": "sample-5",
+  "startedAt": 1797528600000,
+  "updatedAt": 1797528840000,
+  "bubbles": [
+   {
+    "id": 0,
+    "role": "assistant",
+    "text": "Hi! I'm the EmoLens Air virtual assistant. How can I help you with your trip today?"
+   },
+   {
+    "id": 1,
+    "role": "user",
+    "text": "Where is my refund? I asked three weeks ago for booking LM3Z8R",
+    "emotion": "neutral",
+    "topic": {
+     "topic": "booking",
+     "confidence": 0.5216,
+     "label": "Booking",
+     "emoji": "🎫",
+     "department": "Reservations"
+    }
+   },
+   {
+    "id": 2,
+    "role": "assistant",
+    "text": "I understand you are waiting for an update on your refund for booking LM3Z8R. Since I am unable to access booking details or process refunds directly, I will forward your request to our Reservations team so they can look into this for you right away.",
+    "template": false,
+    "actions": [
+     "Manage booking"
+    ],
+    "summary": null
+   },
+   {
+    "id": 3,
+    "role": "user",
+    "text": "Still nothing, this is unacceptable. I want my money back!",
+    "emotion": "anger",
+    "topic": {
+     "topic": "booking",
+     "confidence": 0.5216,
+     "label": "Booking",
+     "emoji": "🎫",
+     "department": "Reservations"
+    }
+   },
+   {
+    "id": 4,
+    "role": "assistant",
+    "text": "I sincerely apologize for the delay regarding booking LM3Z8R. I have escalated this directly to our Reservations team to ensure they resolve your refund immediately.",
+    "template": false,
+    "actions": [
+     "Manage booking"
+    ],
+    "summary": null
+   },
+   {
+    "id": 5,
+    "role": "user",
+    "text": "I've heard that before. I'll never fly with you again.",
+    "emotion": "sadness",
+    "topic": {
+     "topic": "booking",
+     "confidence": 0.5216,
+     "label": "Booking",
+     "emoji": "🎫",
+     "department": "Reservations"
+    }
+   },
+   {
+    "id": 6,
+    "role": "assistant",
+    "text": "I am truly sorry that you are feeling this way, especially after such a disappointing experience with your refund for booking LM3Z8R. I have passed your details along to our Reservations team to prioritize your case. While I cannot process refunds myself, you are welcome to submit a request for compensation or a goodwill gesture through our app.",
+    "template": false,
+    "actions": [
+     "Manage booking"
+    ],
+    "summary": null
+   }
+  ],
+  "topic": {
+   "topic": "booking",
+   "confidence": 0.5216,
+   "label": "Booking",
+   "emoji": "🎫",
+   "department": "Reservations"
+  },
+  "emotions": [
+   "neutral",
+   "anger",
+   "sadness"
+  ],
+  "agent": null,
+  "sample": true
+ }
+]
