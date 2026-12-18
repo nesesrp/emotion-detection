@@ -5,11 +5,13 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 
 import AnalyzeScreen from "./src/screens/AnalyzeScreen";
 import ChatScreen from "./src/screens/ChatScreen";
+import InboxScreen from "./src/screens/InboxScreen";
 import { COLORS } from "./src/theme";
 
 const TABS = [
   { key: "analyze", label: "Analyze", icon: "🔍" },
   { key: "chat", label: "Chat", icon: "💬" },
+  { key: "inbox", label: "Inbox", icon: "📥" },
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 
@@ -26,6 +28,7 @@ export default function App() {
         {/* Both screens stay mounted so the chat keeps its history when switching tabs. */}
         <View style={[styles.body, tab !== "analyze" && styles.hidden]}><AnalyzeScreen /></View>
         <View style={[styles.body, tab !== "chat" && styles.hidden]}><ChatScreen /></View>
+        <View style={[styles.body, tab !== "inbox" && styles.hidden]}><InboxScreen /></View>
         <View style={styles.tabBar}>
           {TABS.map((t) => {
             const active = t.key === tab;

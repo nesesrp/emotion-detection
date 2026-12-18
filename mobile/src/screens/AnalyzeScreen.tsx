@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 
 import { predict, type Prediction } from "../api";
 import EmotionBars from "../components/EmotionBars";
+import TopicTag from "../components/TopicTag";
 import { COLORS, EMOTION_STYLE, RULE_TEXT } from "../theme";
 
 const EXAMPLES = [
@@ -78,6 +79,12 @@ export default function AnalyzeScreen() {
               ? `confidence ${Math.round(result.emotion_scores[result.emotion] * 100)}%`
               : `sentiment model: ${result.sentiment} ${Math.round(result.sentiment_scores[result.sentiment] * 100)}%`}
           </Text>
+          {result.topic && (
+            <View style={styles.routing}>
+              <Text style={styles.routingLabel}>Topic and routing</Text>
+              <TopicTag topic={result.topic} />
+            </View>
+          )}
           <EmotionBars scores={result.emotion_scores} />
           <Text style={styles.rule}>{RULE_TEXT[result.rule] ?? result.rule}</Text>
         </View>
@@ -106,5 +113,7 @@ const styles = StyleSheet.create({
   badgeText: { color: "#fff", fontSize: 18, fontWeight: "700" },
   meta: { fontSize: 14, color: COLORS.muted },
   metaStrong: { color: COLORS.text, fontWeight: "600" },
+  routing: { gap: 6 },
+  routingLabel: { fontSize: 12, color: COLORS.muted, fontWeight: "600" },
   rule: { fontSize: 12, color: COLORS.muted, fontStyle: "italic" },
 });

@@ -11,6 +11,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 import chatbot
+import topics
+from train_topic_model import undo_artifact
 from emolens_model import LABELS5, ROOT, EmoLens
 
 app = FastAPI(title="EmoLens API", version="1.0")
@@ -31,6 +33,7 @@ class PredictOut(BaseModel):
     emotion_scores: dict[str, float]
     sentiment_scores: dict[str, float]
     rule: str
+    topic: Optional[dict]
 
 
 def distribution(series: pd.Series) -> dict[str, float]:
@@ -48,7 +51,8 @@ def predict(body: PredictIn):
     text = body.text.strip()
     if not text:
         raise HTTPException(422, "text is empty")
-    return {"text": text, **model.predict(text)}
+    pred = model.predict(text)
+    return {"text": text, **pred, "topic": topics.predict_topic(text, pred["sentiment"])}
 
 
 @app.get("/airlines")
@@ -95,8 +99,19 @@ class ChatOut(BaseModel):
     sentiment: str
     emotion_scores: dict[str, float]
     rule: str
+    topic: Optional[dict]
     handoff: bool
+    agent_summary: Optional[dict]
     user_emotions: list[str]
+
+
+def conversation_topic(user_topics: list[Optional[dict]]) -> Optional[dict]:
+    """Topic of the conversation: the most recent specific topic; a later vague message ("this is unacceptable")
+    does not overwrite it. Falls back to the last message's topic."""
+    for t in reversed(user_topics):
+        if t and t["topic"] != "other":
+            return t
+    return user_topics[-1]
 
 
 @app.post("/chat", response_model=ChatOut)
@@ -107,9 +122,51 @@ def chat(body: ChatIn):
     user_texts = [m["text"] for m in messages if m["role"] == "user"]
     predictions = model.predict_batch(user_texts)
     user_emotions = [p["emotion"] for p in predictions]
+    user_topics = topics.predict_topics(user_texts, [p["sentiment"] for p in predictions])
     last = predictions[-1]
+    topic = conversation_topic(user_topics)
     handoff = chatbot.should_handoff(user_emotions)
-    text, source = chatbot.reply(messages, last["emotion"], handoff)
+    text, source = chatbot.reply(messages, last["emotion"], topic, handoff)
+    summary = chatbot.agent_summary(messages, user_emotions, topic) if handoff else None
     return {"reply": text, "source": source, "emotion": last["emotion"], "sentiment": last["sentiment"],
-            "emotion_scores": last["emotion_scores"], "rule": last["rule"], "handoff": handoff,
-            "user_emotions": user_emotions}
+            "emotion_scores": last["emotion_scores"], "rule": last["rule"], "topic": topic, "handoff": handoff,
+            "agent_summary": summary, "user_emotions": user_emotions}
+
+
+# --- Agent inbox: real customer tweets from the held-out test split, never seen in training -----------------
+INBOX_SIZE = 40
+_test = pd.read_csv(ROOT / "data" / "test" / "airline_test.csv")
+_train_ids = set(pd.read_csv(ROOT / "data" / "train" / "airline_train.csv")["tweet_id"])
+_test = _test[~_test["tweet_id"].isin(_train_ids)].drop_duplicates("tweet_id")
+# Realistic mix for a support inbox: mostly complaints, some questions and some thanks.
+_inbox_df = pd.concat([
+    _test[_test["airline_sentiment"] == "negative"].sample(26, random_state=7),
+    _test[_test["airline_sentiment"] == "neutral"].sample(8, random_state=7),
+    _test[_test["airline_sentiment"] == "positive"].sample(6, random_state=7),
+]).sample(frac=1, random_state=7).reset_index(drop=True)
+_inbox_df["text"] = _inbox_df["text"].map(undo_artifact)  # show "cancelled", not the dataset's "Cancelled Flightled"
+_inbox_preds = model.predict_batch(_inbox_df["text"].tolist())
+_inbox_topics = topics.predict_topics(_inbox_df["text"].tolist(), [p["sentiment"] for p in _inbox_preds])
+INBOX = [{"id": str(r.tweet_id), "airline": r.airline, "text": r.text, "emotion": p["emotion"],
+          "sentiment": p["sentiment"], "topic": t}
+         for r, p, t in zip(_inbox_df.itertuples(), _inbox_preds, _inbox_topics)]
+
+
+@app.get("/inbox")
+def inbox():
+    return INBOX
+
+
+class SuggestIn(BaseModel):
+    text: str = Field(..., min_length=1, max_length=1000, examples=["@united my bag is lost since Monday, nobody calls back"])
+
+
+@app.post("/suggest")
+def suggest(body: SuggestIn):
+    text = body.text.strip()
+    if not text:
+        raise HTTPException(422, "text is empty")
+    pred = model.predict(text)
+    topic = topics.predict_topic(text, pred["sentiment"])
+    draft, source = chatbot.draft_reply(text, pred["emotion"], topic)
+    return {"draft": draft, "source": source, "emotion": pred["emotion"], "sentiment": pred["sentiment"], "topic": topic}

@@ -3,11 +3,14 @@ import {
   ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View,
 } from "react-native";
 
-import { chat, type ChatMessage, type Emotion } from "../api";
+import { chat, type AgentSummary, type ChatMessage, type Emotion, type Topic } from "../api";
+import TopicTag from "../components/TopicTag";
 import { COLORS, EMOTION_STYLE } from "../theme";
 
 // A chat bubble; customer messages carry the emotion the model detected.
-type Bubble = ChatMessage & { id: number; emotion?: Emotion; handoff?: boolean; template?: boolean };
+type Bubble = ChatMessage & {
+  id: number; emotion?: Emotion; topic?: Topic | null; handoff?: boolean; template?: boolean; summary?: AgentSummary | null;
+};
 
 const WELCOME: Bubble = {
   id: 0, role: "assistant", text: "Hi! I'm the airline support assistant. How can I help you today?",
@@ -40,8 +43,11 @@ export default function ChatScreen() {
       // The welcome line is UI only; the conversation sent to the backend starts with the customer.
       const res = await chat(history.filter((b) => b.id !== WELCOME.id).map(({ role, text }) => ({ role, text })));
       setBubbles((prev) => [
-        ...prev.map((b) => (b.id === userBubble.id ? { ...b, emotion: res.emotion } : b)),
-        { id: nextId.current++, role: "assistant", text: res.reply, handoff: res.handoff, template: res.source === "template" },
+        ...prev.map((b) => (b.id === userBubble.id ? { ...b, emotion: res.emotion, topic: res.topic } : b)),
+        {
+          id: nextId.current++, role: "assistant", text: res.reply, handoff: res.handoff,
+          template: res.source === "template", summary: res.agent_summary,
+        },
       ]);
     } catch {
       setError("Could not reach the server. Is the backend running?");
@@ -124,13 +130,33 @@ function MessageBubble({ bubble }: { bubble: Bubble }) {
       <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
         <Text style={mine ? styles.mineText : styles.theirsText}>{bubble.text}</Text>
       </View>
-      {style && (
-        <View style={[styles.tag, { backgroundColor: style.color }]}>
-          <Text style={styles.tagText}>{style.emoji} {style.label}</Text>
+      {(style || bubble.topic) && (
+        <View style={styles.tagRow}>
+          {style && (
+            <View style={[styles.tag, { backgroundColor: style.color }]}>
+              <Text style={styles.tagText}>{style.emoji} {style.label}</Text>
+            </View>
+          )}
+          {bubble.topic && <TopicTag topic={bubble.topic} small />}
         </View>
       )}
-      {bubble.handoff && <Text style={styles.note}>Handing over to a human agent</Text>}
       {bubble.template && <Text style={styles.note}>Template reply (no LLM)</Text>}
+      {bubble.summary && <SummaryCard summary={bubble.summary} />}
+    </View>
+  );
+}
+
+// What the human agent sees when the chat is handed over.
+function SummaryCard({ summary }: { summary: AgentSummary }) {
+  return (
+    <View style={styles.summary}>
+      <Text style={styles.summaryTitle}>🧑‍💼 Handed over to {summary.department}</Text>
+      <Text style={styles.summaryText}>{summary.text}</Text>
+      <Text style={styles.summaryMeta}>
+        Mood: {summary.emotion_trail.map((e) => EMOTION_STYLE[e].emoji).join(" → ")}
+        {"   ·   "}Booking ref: {summary.booking_reference ?? "not given"}
+      </Text>
+      {summary.source === "template" && <Text style={styles.note}>Template summary (no LLM)</Text>}
     </View>
   );
 }
@@ -157,6 +183,14 @@ const styles = StyleSheet.create({
   theirsText: { color: COLORS.text, fontSize: 15 },
   tag: { borderRadius: 999, paddingVertical: 2, paddingHorizontal: 8 },
   tagText: { color: "#fff", fontSize: 11, fontWeight: "700" },
+  tagRow: { flexDirection: "row", flexWrap: "wrap", gap: 4, justifyContent: "flex-end" },
+  summary: {
+    marginTop: 4, gap: 6, padding: 12, borderRadius: 12, backgroundColor: "#FFF7E6",
+    borderWidth: 1, borderColor: "#F2C46D",
+  },
+  summaryTitle: { fontSize: 13, fontWeight: "700", color: COLORS.text },
+  summaryText: { fontSize: 13, color: COLORS.text },
+  summaryMeta: { fontSize: 12, color: COLORS.muted },
   note: { fontSize: 11, color: COLORS.muted, fontStyle: "italic" },
   footer: { gap: 8 },
   chip: {

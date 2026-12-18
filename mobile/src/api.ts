@@ -8,6 +8,14 @@ export const API_URL = `http://${host}:8000`;
 export type Emotion = "anger" | "fear" | "joy" | "neutral" | "sadness";
 export type Scores = Record<Emotion, number>;
 
+export type Topic = {
+  topic: string;
+  confidence: number;
+  label: string;
+  emoji: string;
+  department: string;
+};
+
 export type Prediction = {
   text: string;
   emotion: Emotion;
@@ -15,6 +23,7 @@ export type Prediction = {
   emotion_scores: Scores;
   sentiment_scores: Record<string, number>;
   rule: string;
+  topic: Topic | null;
 };
 
 export type Stats = {
@@ -53,8 +62,21 @@ export type ChatReply = {
   sentiment: "negative" | "neutral" | "positive";
   emotion_scores: Scores;
   rule: string;
+  topic: Topic | null;
   handoff: boolean;
+  agent_summary: AgentSummary | null;
   user_emotions: Emotion[];
+};
+
+// Handover note for the human agent, filled when the bot hands the chat over.
+export type AgentSummary = {
+  text: string;
+  source: "gemini" | "template";
+  topic: string | null;
+  department: string;
+  emotion_trail: Emotion[];
+  booking_reference: string | null;
+  customer_messages: number;
 };
 
 // The backend is stateless: send the whole conversation, get the reply and the emotion of the last message.
@@ -63,4 +85,31 @@ export const chat = (messages: ChatMessage[]) =>
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ messages }),
+  });
+
+// Agent inbox: real customer tweets (held-out test split) with emotion and topic.
+export type InboxItem = {
+  id: string;
+  airline: string;
+  text: string;
+  emotion: Emotion;
+  sentiment: "negative" | "neutral" | "positive";
+  topic: Topic | null;
+};
+
+export type Suggestion = {
+  draft: string;
+  source: "gemini" | "template";
+  emotion: Emotion;
+  sentiment: "negative" | "neutral" | "positive";
+  topic: Topic | null;
+};
+
+export const getInbox = () => request<InboxItem[]>("/inbox");
+
+export const suggest = (text: string) =>
+  request<Suggestion>("/suggest", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text }),
   });
