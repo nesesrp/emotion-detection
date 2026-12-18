@@ -18,7 +18,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <SafeAreaView style={styles.root} edges={["top", "bottom"]}>
-        <StatusBar style="light" />
+        <StatusBar style="dark" />
         <View style={styles.header}>
           <Text style={styles.brand}>EmoLens</Text>
           <Text style={styles.tagline}>Emotion-aware airline support</Text>
