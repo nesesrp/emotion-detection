@@ -5,6 +5,7 @@ import {
 
 import { chat, type AgentSummary, type ChatMessage, type Emotion, type Topic } from "../api";
 import TopicTag from "../components/TopicTag";
+import { moodOutcome } from "../mood";
 import { COLORS, EMOTION_STYLE } from "../theme";
 
 // A chat bubble; customer messages carry the emotion the model detected.
@@ -89,6 +90,7 @@ export default function ChatScreen() {
         renderItem={({ item }) => <MessageBubble bubble={item} />}
         ListFooterComponent={
           <View style={styles.footer}>
+            {!loading && <OutcomeCard emotions={userEmotions} />}
             {loading && <ActivityIndicator color={COLORS.primary} />}
             {error && <Text style={styles.error}>{error}</Text>}
             {bubbles.length === 1 && !loading && SUGGESTIONS.map((s) => (
@@ -146,6 +148,25 @@ function MessageBubble({ bubble }: { bubble: Bubble }) {
   );
 }
 
+// Estimated conversation outcome (CSAT-like), shown from the second customer message on.
+function OutcomeCard({ emotions }: { emotions: Emotion[] }) {
+  const outcome = moodOutcome(emotions);
+  if (!outcome) return null;
+  return (
+    <View style={[styles.outcome, { borderColor: outcome.color }]}>
+      <View style={styles.outcomeHead}>
+        <Text style={[styles.outcomeTitle, { color: outcome.color }]}>{outcome.title}</Text>
+        <Text style={styles.outcomeScore}>
+          {"★".repeat(outcome.score)}<Text style={styles.outcomeEmpty}>{"★".repeat(5 - outcome.score)}</Text>
+        </Text>
+      </View>
+      <Text style={styles.outcomeTrail}>{emotions.map((e) => EMOTION_STYLE[e].emoji).join("  →  ")}</Text>
+      <Text style={styles.outcomeDetail}>{outcome.detail}</Text>
+      <Text style={styles.note}>Estimated satisfaction {outcome.score}/5, from the customer's mood (no survey)</Text>
+    </View>
+  );
+}
+
 // What the human agent sees when the chat is handed over.
 function SummaryCard({ summary }: { summary: AgentSummary }) {
   return (
@@ -183,6 +204,13 @@ const styles = StyleSheet.create({
   theirsText: { color: COLORS.text, fontSize: 15 },
   tag: { borderRadius: 999, paddingVertical: 2, paddingHorizontal: 8 },
   tagText: { color: "#fff", fontSize: 11, fontWeight: "700" },
+  outcome: { gap: 4, padding: 12, borderRadius: 12, borderWidth: 1.5, backgroundColor: COLORS.card },
+  outcomeHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  outcomeTitle: { fontSize: 15, fontWeight: "700" },
+  outcomeScore: { fontSize: 15, color: "#F2A900" },
+  outcomeEmpty: { color: COLORS.border },
+  outcomeTrail: { fontSize: 18 },
+  outcomeDetail: { fontSize: 13, color: COLORS.text },
   tagRow: { flexDirection: "row", flexWrap: "wrap", gap: 4, justifyContent: "flex-end" },
   summary: {
     marginTop: 4, gap: 6, padding: 12, borderRadius: 12, backgroundColor: "#FFF7E6",
