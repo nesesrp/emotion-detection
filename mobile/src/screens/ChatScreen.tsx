@@ -1,0 +1,179 @@
+import { useRef, useState } from "react";
+import {
+  ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View,
+} from "react-native";
+
+import { chat, type ChatMessage, type Emotion } from "../api";
+import { COLORS, EMOTION_STYLE } from "../theme";
+
+// A chat bubble; customer messages carry the emotion the model detected.
+type Bubble = ChatMessage & { id: number; emotion?: Emotion; handoff?: boolean; template?: boolean };
+
+const WELCOME: Bubble = {
+  id: 0, role: "assistant", text: "Hi! I'm the airline support assistant. How can I help you today?",
+};
+
+const SUGGESTIONS = [
+  "My bag did not arrive and nobody is answering!",
+  "I'm worried I will miss my connecting flight",
+  "Thank you, the crew was wonderful today",
+];
+
+export default function ChatScreen() {
+  const [bubbles, setBubbles] = useState<Bubble[]>([WELCOME]);
+  const [text, setText] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const nextId = useRef(1);
+  const list = useRef<FlatList<Bubble>>(null);
+
+  async function send(input = text) {
+    const message = input.trim();
+    if (!message || loading) return;
+    const userBubble: Bubble = { id: nextId.current++, role: "user", text: message };
+    const history = [...bubbles, userBubble];
+    setBubbles(history);
+    setText("");
+    setLoading(true);
+    setError(null);
+    try {
+      // The welcome line is UI only; the conversation sent to the backend starts with the customer.
+      const res = await chat(history.filter((b) => b.id !== WELCOME.id).map(({ role, text }) => ({ role, text })));
+      setBubbles((prev) => [
+        ...prev.map((b) => (b.id === userBubble.id ? { ...b, emotion: res.emotion } : b)),
+        { id: nextId.current++, role: "assistant", text: res.reply, handoff: res.handoff, template: res.source === "template" },
+      ]);
+    } catch {
+      setError("Could not reach the server. Is the backend running?");
+      setBubbles((prev) => prev.filter((b) => b.id !== userBubble.id));
+      setText(message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function reset() {
+    setBubbles([WELCOME]);
+    setError(null);
+  }
+
+  const userEmotions = bubbles.filter((b) => b.role === "user" && b.emotion).map((b) => b.emotion as Emotion);
+
+  return (
+    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 60 : 0}>
+      <View style={styles.trackBar}>
+        <Text style={styles.trackLabel}>Customer mood:</Text>
+        <View style={styles.trackDots}>
+          {userEmotions.length === 0
+            ? <Text style={styles.trackEmpty}>no messages yet</Text>
+            : userEmotions.map((e, i) => <Text key={i} style={styles.trackDot}>{EMOTION_STYLE[e].emoji}</Text>)}
+        </View>
+        <Pressable onPress={reset} hitSlop={8}><Text style={styles.reset}>New chat</Text></Pressable>
+      </View>
+
+      <FlatList
+        ref={list}
+        style={styles.flex}
+        data={bubbles}
+        keyExtractor={(b) => String(b.id)}
+        contentContainerStyle={styles.listContent}
+        onContentSizeChange={() => list.current?.scrollToEnd({ animated: true })}
+        keyboardShouldPersistTaps="handled"
+        renderItem={({ item }) => <MessageBubble bubble={item} />}
+        ListFooterComponent={
+          <View style={styles.footer}>
+            {loading && <ActivityIndicator color={COLORS.primary} />}
+            {error && <Text style={styles.error}>{error}</Text>}
+            {bubbles.length === 1 && !loading && SUGGESTIONS.map((s) => (
+              <Pressable key={s} style={styles.chip} onPress={() => send(s)}>
+                <Text style={styles.chipText}>{s}</Text>
+              </Pressable>
+            ))}
+          </View>
+        }
+      />
+
+      <View style={styles.inputRow}>
+        <TextInput
+          style={styles.input}
+          value={text}
+          onChangeText={setText}
+          placeholder="Type a message"
+          placeholderTextColor={COLORS.muted}
+          multiline
+          maxLength={1000}
+        />
+        <Pressable
+          style={({ pressed }) => [styles.send, (pressed || loading || !text.trim()) && styles.dim]}
+          onPress={() => send()}
+          disabled={loading || !text.trim()}
+        >
+          <Text style={styles.sendText}>Send</Text>
+        </Pressable>
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+function MessageBubble({ bubble }: { bubble: Bubble }) {
+  const mine = bubble.role === "user";
+  const style = bubble.emotion ? EMOTION_STYLE[bubble.emotion] : null;
+  return (
+    <View style={[styles.bubbleWrap, mine ? styles.right : styles.left]}>
+      <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
+        <Text style={mine ? styles.mineText : styles.theirsText}>{bubble.text}</Text>
+      </View>
+      {style && (
+        <View style={[styles.tag, { backgroundColor: style.color }]}>
+          <Text style={styles.tagText}>{style.emoji} {style.label}</Text>
+        </View>
+      )}
+      {bubble.handoff && <Text style={styles.note}>Handing over to a human agent</Text>}
+      {bubble.template && <Text style={styles.note}>Template reply (no LLM)</Text>}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  trackBar: {
+    flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingVertical: 10,
+    backgroundColor: COLORS.card, borderBottomWidth: 1, borderBottomColor: COLORS.border,
+  },
+  trackLabel: { fontSize: 13, color: COLORS.muted },
+  trackDots: { flex: 1, flexDirection: "row", flexWrap: "wrap", gap: 2 },
+  trackDot: { fontSize: 16 },
+  trackEmpty: { fontSize: 13, color: COLORS.muted, fontStyle: "italic" },
+  reset: { fontSize: 13, color: COLORS.primary, fontWeight: "600" },
+  listContent: { padding: 16, gap: 12 },
+  bubbleWrap: { maxWidth: "82%", gap: 4 },
+  left: { alignSelf: "flex-start", alignItems: "flex-start" },
+  right: { alignSelf: "flex-end", alignItems: "flex-end" },
+  bubble: { borderRadius: 16, paddingVertical: 10, paddingHorizontal: 14 },
+  mine: { backgroundColor: COLORS.primary, borderBottomRightRadius: 4 },
+  theirs: { backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border, borderBottomLeftRadius: 4 },
+  mineText: { color: "#fff", fontSize: 15 },
+  theirsText: { color: COLORS.text, fontSize: 15 },
+  tag: { borderRadius: 999, paddingVertical: 2, paddingHorizontal: 8 },
+  tagText: { color: "#fff", fontSize: 11, fontWeight: "700" },
+  note: { fontSize: 11, color: COLORS.muted, fontStyle: "italic" },
+  footer: { gap: 8 },
+  chip: {
+    alignSelf: "flex-end", backgroundColor: COLORS.card, borderRadius: 999, borderWidth: 1, borderColor: COLORS.border,
+    paddingVertical: 8, paddingHorizontal: 12,
+  },
+  chipText: { fontSize: 13, color: COLORS.primary },
+  error: { color: "#B42318", fontSize: 14 },
+  inputRow: {
+    flexDirection: "row", alignItems: "flex-end", gap: 8, padding: 10,
+    backgroundColor: COLORS.card, borderTopWidth: 1, borderTopColor: COLORS.border,
+  },
+  input: {
+    flex: 1, maxHeight: 110, backgroundColor: COLORS.bg, borderRadius: 20, paddingHorizontal: 14,
+    paddingTop: 10, paddingBottom: 10, fontSize: 15, color: COLORS.text,
+  },
+  send: { backgroundColor: COLORS.primary, borderRadius: 20, paddingVertical: 10, paddingHorizontal: 16 },
+  sendText: { color: "#fff", fontSize: 15, fontWeight: "600" },
+  dim: { opacity: 0.5 },
+});

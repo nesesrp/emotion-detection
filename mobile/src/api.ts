@@ -43,3 +43,24 @@ export const getAirlines = () => request<string[]>("/airlines");
 
 export const getStats = (airline?: string) =>
   request<Stats>(airline ? `/stats?airline=${encodeURIComponent(airline)}` : "/stats");
+
+export type ChatMessage = { role: "user" | "assistant"; text: string };
+
+export type ChatReply = {
+  reply: string;
+  source: "gemini" | "template";
+  emotion: Emotion;
+  sentiment: "negative" | "neutral" | "positive";
+  emotion_scores: Scores;
+  rule: string;
+  handoff: boolean;
+  user_emotions: Emotion[];
+};
+
+// The backend is stateless: send the whole conversation, get the reply and the emotion of the last message.
+export const chat = (messages: ChatMessage[]) =>
+  request<ChatReply>("/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ messages }),
+  });
