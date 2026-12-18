@@ -3,13 +3,14 @@
 Run:  .venv-bert/bin/uvicorn main:app --app-dir backend --host 0.0.0.0 --port 8000
 Docs: http://localhost:8000/docs
 """
-from typing import Optional
+from typing import Literal, Optional
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
+import chatbot
 from emolens_model import LABELS5, ROOT, EmoLens
 
 app = FastAPI(title="EmoLens API", version="1.0")
@@ -39,7 +40,7 @@ def distribution(series: pd.Series) -> dict[str, float]:
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "tweets": len(tweets)}
+    return {"status": "ok", "tweets": len(tweets), "llm": chatbot.GEMINI_MODEL if chatbot.llm_available() else None}
 
 
 @app.post("/predict", response_model=PredictOut)
@@ -75,3 +76,40 @@ def stats(airline: Optional[str] = Query(None, description="e.g. United; leave e
         ],
         "by_airline": {a: distribution(g["emotion"]) for a, g in tweets.groupby("airline")} if not airline else None,
     }
+
+
+class ChatMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    text: str = Field(..., min_length=1, max_length=1000)
+
+
+class ChatIn(BaseModel):
+    messages: list[ChatMessage] = Field(..., min_length=1, max_length=30, examples=[[
+        {"role": "user", "text": "My bag did not arrive and nobody is answering!"}]])
+
+
+class ChatOut(BaseModel):
+    reply: str
+    source: Literal["gemini", "template"]
+    emotion: str
+    sentiment: str
+    emotion_scores: dict[str, float]
+    rule: str
+    handoff: bool
+    user_emotions: list[str]
+
+
+@app.post("/chat", response_model=ChatOut)
+def chat(body: ChatIn):
+    messages = [{"role": m.role, "text": m.text.strip()} for m in body.messages]
+    if messages[-1]["role"] != "user" or not messages[-1]["text"]:
+        raise HTTPException(422, "last message must be a non-empty user message")
+    user_texts = [m["text"] for m in messages if m["role"] == "user"]
+    predictions = model.predict_batch(user_texts)
+    user_emotions = [p["emotion"] for p in predictions]
+    last = predictions[-1]
+    handoff = chatbot.should_handoff(user_emotions)
+    text, source = chatbot.reply(messages, last["emotion"], handoff)
+    return {"reply": text, "source": source, "emotion": last["emotion"], "sentiment": last["sentiment"],
+            "emotion_scores": last["emotion_scores"], "rule": last["rule"], "handoff": handoff,
+            "user_emotions": user_emotions}
