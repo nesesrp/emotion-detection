@@ -18,7 +18,7 @@ import priority
 import topics
 from emolens_model import EmoLens
 
-# Create the web server. CORS allows the app to call it from another address (open to all, fine for a demo).
+# Make the server. CORS lets the mobile app use it.
 app = FastAPI(title="EmoLens API", version="1.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
@@ -26,13 +26,13 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 model = EmoLens()
 
 
-# Input of /predict. Pydantic checks it: empty or too long texts are rejected automatically.
+# What /predict needs. Empty or very long texts are not accepted.
 class PredictIn(BaseModel):
     text: str = Field(..., min_length=1, max_length=1000, examples=["My flight got cancelled again!"])
     explain: bool = True  # word importance (occlusion); see EmoLens.explain
 
 
-# Output of /predict: everything the Analyze screen shows.
+# What /predict gives back. The Analyze screen shows this.
 class PredictOut(BaseModel):
     text: str
     emotion: str
@@ -63,19 +63,19 @@ def predict(body: PredictIn):
     return {"text": text, **pred, "topic": topic, "explanation": explanation, "priority": priority.priority(pred, topic)}
 
 
-# One message of the conversation; the role says who wrote it.
+# One message. role: who wrote it?
 class ChatMessage(BaseModel):
     role: Literal["user", "assistant"]
     text: str = Field(..., min_length=1, max_length=1000)
 
 
-# The human agent (simulated in the demo) who took over the chat.
+# The human agent. In the demo, this is not a real person.
 class AgentIn(BaseModel):
     name: str = Field(..., min_length=1, max_length=60)
     department: str = Field(..., min_length=1, max_length=60)
 
 
-# Input of /chat: the app sends the whole conversation every time, the server stores nothing.
+# What /chat needs. The app sends the whole chat every time. The server does not save it.
 class ChatIn(BaseModel):
     messages: list[ChatMessage] = Field(..., min_length=1, max_length=30, examples=[[
         {"role": "user", "text": "My bag did not arrive and nobody is answering!"}]])
@@ -85,7 +85,7 @@ class ChatIn(BaseModel):
     customer_name: Optional[str] = Field(None, max_length=80, description="from the passenger's profile, optional")
 
 
-# Output of /chat: the reply and everything the chat screen needs.
+# What /chat gives back: the answer, emotion, topic and buttons.
 class ChatOut(BaseModel):
     reply: str
     source: Literal["gemini", "template"]
@@ -108,7 +108,7 @@ def conversation_topic(user_topics: list[Optional[dict]]) -> Optional[dict]:
     return max(specific, key=lambda t: t["confidence"]) if specific else user_topics[-1]
 
 
-# Main endpoint of the assistant: detect emotion and topic, decide on a handover, write the reply.
+# Main part of the chat: find the emotion and topic, then write the answer.
 @app.post("/chat", response_model=ChatOut)
 def chat(body: ChatIn):
     messages = [{"role": m.role, "text": m.text.strip()} for m in body.messages]
@@ -119,16 +119,16 @@ def chat(body: ChatIn):
     predictions = model.predict_batch(user_texts)
     user_emotions = [p["emotion"] for p in predictions]
     user_topics = topics.predict_topics(user_texts, [p["sentiment"] for p in predictions])
-    # The reply style follows the emotion of the last message.
+    # The answer depends on the emotion of the last message.
     last = predictions[-1]
     topic = conversation_topic(user_topics)
     agent = body.agent.model_dump() if body.agent else None
     # Once a human agent has the chat, there is no second handover.
     handoff = agent is None and chatbot.should_handoff(predictions, body.handoff_after)
     name = (body.customer_name or "").strip() or None
-    # Write the reply; source says whether Gemini or a template wrote it.
+    # Write the answer. source: Gemini or template?
     text, source = chatbot.reply(messages, last["emotion"], topic, handoff, body.use_llm, agent, name)
-    # Only when the chat is handed over: a short note for the human agent.
+    # If a human agent comes, write a short note for the agent.
     summary = chatbot.agent_summary(messages, user_emotions, topic, body.use_llm, name) if handoff else None
     return {"reply": text, "source": source, "emotion": last["emotion"], "sentiment": last["sentiment"],
             "emotion_scores": last["emotion_scores"], "rule": last["rule"], "topic": topic, "handoff": handoff,

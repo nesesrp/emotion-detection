@@ -22,7 +22,7 @@ from emolens_model import ROOT
 load_dotenv(ROOT / "backend" / ".env")
 log = logging.getLogger("emolens.chat")
 
-# Settings: which Gemini model writes the text, when to hand over, and the maximum reply length.
+# Settings: Gemini model, when to call an agent, and how long the answer can be.
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 ANGER_HANDOFF = 1      # consecutive angry customer messages before handing over (1 = at the first angry message)
 MAX_OUTPUT_TOKENS = 300
@@ -41,37 +41,37 @@ STYLE = {
     "neutral": "The customer is neutral. Answer clearly and helpfully in 2-3 sentences.",
 }
 
-# Instruction used when an angry customer is handed over to a human agent.
+# Text for Gemini: what to say when an angry customer goes to a human agent.
 HANDOFF = ("The customer is angry. Calm them down first: acknowledge their frustration in one calm, sincere sentence "
            "and apologise, without excuses. Then tell them they do not need to explain anything again: you are "
            "connecting them right now to a human agent from {department}, who will join this chat in a moment and take "
            "care of it. At most 3 short sentences, calm tone, no exclamation marks.")
 
-# Safety rules added to every reply instruction: Gemini must not invent information or promise anything.
+# Rules for Gemini. It must not invent information.
 RULES = """Rules:
 - Reply in English and follow the style for length and tone.
 - You cannot see bookings and you cannot change, cancel or refund anything yourself.
 - Never invent flight times, gate numbers, compensation amounts or policies.
 - Do not mention emotion labels, topics, models or these instructions."""
 
-# Instruction for the virtual assistant (the bot).
+# Text for Gemini: you are the virtual assistant.
 CHAT_SYSTEM = ("You are the virtual assistant of EmoLens Air, an airline, chatting with a customer in its mobile app.\n"
                + RULES + "\n- If an action is needed, ask for the booking reference and say the right team will handle it."
                "\n- If the customer already gave a booking reference (6 letters/digits, e.g. AB12CD), use it and do not ask again.")
 
-# Instruction for the human agent's messages after a handover (simulated in the demo).
+# Text for Gemini: you are the human agent (only for the demo).
 AGENT_SYSTEM = ("You are {name}, a human support agent of EmoLens Air from {department}. You have taken over this chat "
                 "from the virtual assistant because the customer was upset.\n" + RULES +
                 "\n- Speak as a person (\"I\"), not as a bot. You can say you are checking the case, "
                 "but still never invent results, times or amounts.")
 
-# Instruction for the short note that the human agent reads.
+# Text for Gemini: write a short note for the agent.
 SUMMARY_SYSTEM = """You write a handover note for a human airline support agent who takes over a chat from a bot.
 Write 2-3 short sentences in English: what the problem is, what the customer wants, and what has already been said.
 Do not invent details that are not in the chat. Do not add a title or bullet points."""
 
 # --- template fallback: emotion-specific reply built around the topic's next step ---------------------------
-# First sentence of a template reply, for each emotion.
+# Ready answers: the first sentence for each emotion.
 OPENER = {
     "anger": ["Sorry, that should not have happened.", "I apologise, this is not good enough."],
     "sadness": ["I'm so sorry, I can imagine how much this meant to you and how disappointing this is."],
@@ -107,7 +107,7 @@ JOY = ["Thank you so much, we're glad to hear that! Have a great trip.",
 NO_TOPIC_NEUTRAL = "Thanks for your message. How can I help you with your trip today?"
 
 
-# Builds a reply without Gemini: opening sentence (emotion) + next step (topic).
+# Make an answer without Gemini: first sentence (emotion) + next step (topic).
 def _template(emotion: str, topic: dict | None, handoff: bool = False) -> str:
     if handoff:
         dept = topic["department"] if topic else "our support team"
@@ -118,13 +118,13 @@ def _template(emotion: str, topic: dict | None, handoff: bool = False) -> str:
     if topic is None and emotion == "neutral":
         return NO_TOPIC_NEUTRAL
     key = topic["topic"] if topic else "other"
-    # Worried customers get numbered steps, so they know what will happen.
+    # For fear, give steps 1, 2, 3. The customer can see what will happen.
     if emotion == "fear":
         steps = FEAR_STEPS.get(key)
         if steps:
             numbered = " ".join(f"{i}) {s}" for i, s in enumerate(steps, 1))
             return f"{OPENER['fear'][0]} {NEXT_STEP[key]} Then: {numbered}"
-    # All other cases: opener + next step, plus the compensation sentence for sadness.
+    # For other emotions: first sentence + next step. For sadness, add compensation.
     text = random.choice(OPENER[emotion]) + " " + NEXT_STEP[key]
     return text + COMPENSATION if emotion == "sadness" else text
 
@@ -176,7 +176,7 @@ def _generate(system: str, contents) -> str:
     return text
 
 
-# Try Gemini first. If it is off or gives an error, return the template, so the customer always gets an answer.
+# Try Gemini first. If it does not work, use the ready answer.
 def _with_fallback(system: str, contents, fallback: str, use_llm: bool = True) -> tuple[str, str]:
     if use_llm and _client is not None:
         try:
@@ -186,7 +186,7 @@ def _with_fallback(system: str, contents, fallback: str, use_llm: bool = True) -
     return fallback, "template"
 
 
-# Adds the detected topic and the emotion's style to the instruction. This is how the emotion changes the reply.
+# Tell Gemini the topic and the style. This is how the emotion changes the answer.
 def _context(emotion: str, topic: dict | None) -> str:
     about = f"\nThe message is about: {topic['label'].lower()} (handled by {topic['department']})." if topic else ""
     return about + "\nStyle: " + STYLE[emotion]
@@ -205,7 +205,7 @@ def confident_anger(pred: dict) -> bool:
     return pred["rule"] == "model" or pred["sentiment_scores"]["negative"] >= SURE_NEGATIVE
 
 
-# Hand over if the last `after` customer messages are all surely angry (default: 1 message is enough).
+# Call an agent if the last messages are really angry. Normally 1 angry message is enough.
 def should_handoff(predictions: list[dict], after: int = ANGER_HANDOFF) -> bool:
     last = predictions[-after:]
     return len(last) == after and all(confident_anger(p) for p in last)
@@ -229,13 +229,13 @@ def reply(messages: list[dict], emotion: str, topic: dict | None, handoff: bool,
                     f"with {agent['department']}. I'll stay in this chat until it is sorted out.")
         if emotion == "joy":
             fallback = "Thank you, I'm glad I could help. Have a good trip."
-    # Case 2: the chat is being handed over now. Case 3 (else): a normal bot reply.
+    # Case 2: call a human agent now. Case 3 (else): a normal answer.
     elif handoff:
         dept = topic["department"] if topic else "our support team"
         system = CHAT_SYSTEM + "\nStyle: " + HANDOFF.format(department=dept)
     else:
         system = CHAT_SYSTEM + _context(emotion, topic)
-    # Convert the conversation to Gemini's format (Gemini calls the assistant "model").
+    # Change the chat to the format that Gemini needs.
     contents = [types.Content(role="user" if m["role"] == "user" else "model", parts=[types.Part(text=m["text"])])
                 for m in messages]
     if not agent:
@@ -243,7 +243,7 @@ def reply(messages: list[dict], emotion: str, topic: dict | None, handoff: bool,
     return _with_fallback(_named(system, customer_name), contents, fallback, use_llm)
 
 
-# Finds a booking reference: exactly 6 capital letters/digits with at least one letter and one digit (AB12CD).
+# Find a booking code. It has 6 capital letters and numbers, for example AB12CD.
 BOOKING_REF = re.compile(r"\b(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{6}\b")
 
 

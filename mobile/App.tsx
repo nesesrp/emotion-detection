@@ -20,7 +20,7 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 
-// Starting point of the app. AppStateProvider shares settings, profile and history with all screens.
+// The app starts here. AppStateProvider gives the same data to all screens.
 export default function App() {
   return (
     <SafeAreaProvider>
@@ -32,13 +32,13 @@ export default function App() {
   );
 }
 
-// The frame around every screen: header at the top, active screen in the middle, tab bar at the bottom.
+// Main layout: title at the top, screen in the middle, tabs at the bottom.
 function Shell() {
   // The tab that is open now.
   const [tab, setTab] = useState<Tab>("chat");
   const { ready, settings, updateSettings } = useAppState();
   const current = TABS.find((t) => t.key === tab)!;
-  // Wait with an empty screen until the saved data is loaded from the phone.
+  // Show an empty screen until the saved data is ready.
   if (!ready) return <View style={styles.splash} />;
   return (
     <View style={styles.flex}>
@@ -90,7 +90,7 @@ function Shell() {
   );
 }
 
-// Colours, sizes and spacing of this screen (appearance only, no logic).
+// Design only: colours, sizes and spaces.
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   splash: { flex: 1, backgroundColor: COLORS.primary },

@@ -27,7 +27,7 @@ const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 // Analyze one message: all emotion probabilities, topic, the words behind the decision and a priority score.
 export default function AnalyzeScreen() {
-  // State: typed text, analysis result, example note, waiting for the server, error.
+  // useState: typed text, result, note, loading, error.
   const [text, setText] = useState("");
   const [result, setResult] = useState<Prediction | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -147,7 +147,7 @@ export default function AnalyzeScreen() {
   );
 }
 
-// Colours, sizes and spacing of this screen (appearance only, no logic).
+// Design only: colours, sizes and spaces.
 const styles = StyleSheet.create({
   page: { padding: 20, gap: 12, paddingBottom: 40 },
   title: { fontSize: 22, fontWeight: "800", color: COLORS.text },

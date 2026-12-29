@@ -48,7 +48,7 @@ export type Priority = {
   topic_urgency: number;
 };
 
-// Sends a request to the backend and returns the JSON answer; throws an error if the server reports a problem.
+// Send a request to the server and get the answer. Give an error if there is a problem.
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, init);
   if (!res.ok) throw new Error(`Server error ${res.status}`);

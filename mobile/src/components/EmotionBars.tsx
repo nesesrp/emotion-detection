@@ -26,7 +26,7 @@ export default function EmotionBars({ scores }: { scores: Scores }) {
   );
 }
 
-// Colours, sizes and spacing of this part (appearance only, no logic).
+// Design only: colours, sizes and spaces.
 const styles = StyleSheet.create({
   wrap: { gap: 8 },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },

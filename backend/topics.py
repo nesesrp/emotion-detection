@@ -8,10 +8,10 @@ import joblib
 from emolens_model import ROOT
 from train_topic_model import prepare
 
-# If the best topic has a probability below 0.35, the model is not sure: the message goes to general support ("other").
+# If the score is below 0.35, the model is not sure. Then the topic is "other" (general support).
 MIN_CONFIDENCE = 0.35
 
-# For each topic: the name and emoji shown in the app, and the department that handles it (routing).
+# Name, emoji and department of each topic.
 TOPICS = {
     "baggage": {"label": "Baggage", "emoji": "🧳", "department": "Baggage Services"},
     "cancellation": {"label": "Cancellation", "emoji": "❌", "department": "Rebooking Desk"},
@@ -30,15 +30,15 @@ _model = joblib.load(ROOT / "models" / "emolens-topic" / "topic_model.joblib")
 
 # Predicts the topic of several messages at once.
 def predict_topics(texts: list[str], sentiments: list[str]) -> list[dict | None]:
-    # One row per message, one probability per topic. prepare() is the same cleaning as in training.
+    # Get a probability for each topic. prepare() cleans the text in the same way as in training.
     probs = _model.predict_proba([prepare(t) for t in texts])
     out = []
     for p, sentiment in zip(probs, sentiments):
-        # The model only learned complaints, so happy messages get no topic.
+        # The model learned only from complaints, so happy messages have no topic.
         if sentiment == "positive":
             out.append(None)
             continue
-        # Index of the most likely topic; it is only used if the model is confident enough.
+        # Find the topic with the highest probability. Use it only if the model is sure enough.
         i = int(p.argmax())
         topic = _model.classes_[i] if p[i] >= MIN_CONFIDENCE else "other"
         out.append({"topic": topic, "confidence": round(float(p[i]), 4), **TOPICS[topic]})

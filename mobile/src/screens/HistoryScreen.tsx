@@ -17,7 +17,7 @@ export default function HistoryScreen() {
   const [open, setOpen] = useState<Conversation | null>(null);
   // Newest chat first.
   const sorted = [...history].sort((a, b) => b.updatedAt - a.updatedAt);
-  // For the line at the top: satisfaction scores (chats with 2+ messages) and number of chats where the mood improved.
+  // For the top line: the star scores, and how many customers feel better now.
   const scored = sorted.map((c) => moodOutcome(c.emotions)?.score).filter((s): s is number => s !== undefined);
   const calmed = sorted.filter((c) => moodOutcome(c.emotions)?.kind === "improved").length;
 
@@ -81,7 +81,7 @@ function Row({ c, onPress }: { c: Conversation; onPress: () => void }) {
   );
 }
 
-// Colours, sizes and spacing of this screen (appearance only, no logic).
+// Design only: colours, sizes and spaces.
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: COLORS.bg },
   bar: { paddingHorizontal: 16, paddingVertical: 10, backgroundColor: COLORS.card, borderBottomWidth: 1, borderBottomColor: COLORS.border },

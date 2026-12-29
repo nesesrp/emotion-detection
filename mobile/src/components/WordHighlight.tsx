@@ -14,7 +14,7 @@ function tint(hex: string, alpha: number) {
 
 // Shows the message with the words that drove the decision highlighted (occlusion weights).
 export default function WordHighlight({ explanation, emotion }: { explanation: Explanation; emotion: Emotion }) {
-  // The strongest word is the reference: every other weight is compared with it.
+  // Find the strongest word. Compare the other words with it.
   const color = EMOTION_STYLE[emotion].color;
   const max = Math.max(...explanation.words.map((w) => Math.abs(w.weight)), 1e-9);
   // The 3 words that support the decision most, shown as "Key words".
@@ -31,7 +31,7 @@ export default function WordHighlight({ explanation, emotion }: { explanation: E
         {explanation.words.map((w, i) => {
           const share = Math.abs(w.weight) / max;
           const marked = share >= MIN_SHARE;
-          // Supporting words get the emotion's colour, opposing words grey; a stronger word has a darker background.
+          // Words for the result get the emotion colour, words against it are grey. Strong words are darker.
           const style = !marked
             ? null
             : w.weight > 0
@@ -64,7 +64,7 @@ export default function WordHighlight({ explanation, emotion }: { explanation: E
   );
 }
 
-// Colours, sizes and spacing of this part (appearance only, no logic).
+// Design only: colours, sizes and spaces.
 const styles = StyleSheet.create({
   wrap: { gap: 8 },
   label: { fontSize: 12, color: COLORS.muted, fontWeight: "600" },

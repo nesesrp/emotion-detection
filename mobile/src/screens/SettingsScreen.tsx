@@ -192,7 +192,7 @@ function Info({ label, value, color, last }: { label: string; value: string; col
   );
 }
 
-// Colours, sizes and spacing of this screen (appearance only, no logic).
+// Design only: colours, sizes and spaces.
 const styles = StyleSheet.create({
   page: { padding: 16, gap: 18, paddingBottom: 40 },
   profile: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 14 },

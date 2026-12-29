@@ -25,7 +25,7 @@ from emolens_model import ROOT, clean
 # Folder where the trained model and its results are saved.
 OUT = ROOT / "models" / "emolens-topic"
 
-# The dataset has 10 complaint reasons. They are merged into 9 topics (the two luggage reasons become "baggage").
+# The data has 10 complaint reasons. I made 9 topics from them (lost + damaged luggage = baggage).
 TOPIC_OF_REASON = {
     "Customer Service Issue": "customer_service",
     "Late Flight": "delay",
@@ -40,19 +40,19 @@ TOPIC_OF_REASON = {
 }
 
 
-# Fixes the label leakage: puts back the original words "cancel" and "late", so the model cannot read the answer from the text.
+# In the data, the answer was written inside some texts. This function puts the original words back.
 def undo_artifact(text: str) -> str:
     text = re.sub(r"Cancelled Flight", "cancel", text)
     text = re.sub(r"Late Flight", "late", text)
     return text
 
 
-# Text preparation, used both in training and in the app: fix the leakage, remove @mentions/links, lower case.
+# Prepare the text: fix the words, remove names and links, use small letters.
 def prepare(text: str) -> str:
     return clean(undo_artifact(text)).lower()
 
 
-# Reads one split and keeps only negative tweets, because only they have a complaint reason (the label).
+# Read the data and keep only negative tweets. Only negative tweets have a complaint reason.
 def load(split: str) -> pd.DataFrame:
     name = {"train": "train/airline_train", "validation": "validation/airline_validation", "test": "test/airline_test"}[split]
     df = pd.read_csv(ROOT / "data" / f"{name}.csv")
@@ -63,16 +63,16 @@ def load(split: str) -> pd.DataFrame:
     return df
 
 
-# Builds the model: TF-IDF turns text into numbers, logistic regression predicts the topic.
-# c = regularisation strength (a small C means a simpler model); char = also use character n-grams.
+# Make the model. TF-IDF changes text into numbers. Logistic regression finds the topic.
+# c: a small number makes a simpler model. char: use letter groups too (True or False).
 def build(c: float, char: bool) -> Pipeline:
-    # Word features: single words and word pairs that appear in at least 2 tweets.
-    # sublinear_tf uses 1 + log(count), so a repeated word does not dominate.
+    # Use single words and word pairs. They must be in at least 2 tweets.
+    # sublinear_tf: if a word is repeated many times, it does not become too important.
     feats = [("word", TfidfVectorizer(ngram_range=(1, 2), min_df=2, sublinear_tf=True))]
-    # Character features: pieces of 3-5 letters. They help with typos and word endings (delay, delayed, delays).
+    # Use groups of 3 to 5 letters. This helps with spelling mistakes and similar words (delay, delayed).
     if char:
         feats.append(("char", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), min_df=2, sublinear_tf=True)))
-    # class_weight="balanced": rare topics get a higher weight, because the topics are imbalanced.
+    # class_weight="balanced": some topics have few examples, so they get more weight.
     return Pipeline([("tfidf", FeatureUnion(feats)),
                      ("lr", LogisticRegression(C=c, max_iter=3000, class_weight="balanced"))])
 
@@ -83,7 +83,7 @@ def main():
     test = test[~test["tweet_id"].isin(train["tweet_id"])]
     print(f"negative tweets  train {len(train)}  validation {len(val)}  test {len(test)}")
 
-    # Grid search: try 2 x 5 = 10 settings, train on train, compare Macro F1 on validation (the test set is not used here).
+    # Try 10 different settings and compare them on the validation data. The test data is not used here.
     results = []
     for char in (False, True):
         for c in (0.5, 1, 2, 5, 10):
@@ -91,7 +91,7 @@ def main():
             f1 = f1_score(val["topic"], m.predict(val["x"]), average="macro")
             results.append((f1, c, char))
             print(f"validation  char={char!s:5}  C={c:<4}  macro F1 {f1:.3f}")
-    # max() compares the first value of each tuple, so it returns the setting with the highest Macro F1.
+    # Take the setting with the best Macro F1.
     best_f1, best_c, best_char = max(results)
     print(f"best on validation: C={best_c}, char={best_char} (macro F1 {best_f1:.3f})")
 
@@ -99,10 +99,10 @@ def main():
     full = pd.concat([train, val])
     model = build(best_c, best_char).fit(full["x"], full["topic"])
     pred = model.predict(test["x"])
-    # Accuracy = share of correct predictions. Macro F1 = average F1 of all topics, each topic counts the same.
+    # Accuracy: how many answers are correct. Macro F1: average F1 of all topics, every topic is equal.
     labels = sorted(full["topic"].unique())
     acc, mf1 = accuracy_score(test["topic"], pred), f1_score(test["topic"], pred, average="macro")
-    # "other" (Can't Tell) has no clear content, so the score is also measured without it.
+    # "other" is not a clear topic, so I also check the score without it.
     mf1_known = f1_score(test["topic"], pred, average="macro", labels=[t for t in labels if t != "other"])
     print(f"\nTEST  accuracy {acc:.3f}  macro F1 {mf1:.3f}  macro F1 without 'other' {mf1_known:.3f}")
     # Precision, recall and F1 for each topic.

@@ -7,7 +7,7 @@ import type { Emotion } from "./api";
 
 export const VALENCE: Record<Emotion, number> = { anger: -1, sadness: -1, fear: -1, neutral: 0, joy: 1 };
 
-// Result of the comparison: what happened to the mood, the text and colour to show, and the score.
+// The result: how the mood changed, the text, the colour and the score.
 export type Outcome = {
   kind: "improved" | "worsened" | "still_upset" | "steady";
   title: string;
@@ -16,7 +16,7 @@ export type Outcome = {
   score: number; // estimated satisfaction 1-5
 };
 
-// Compares the first and the last emotion of the customer; needs at least 2 messages.
+// Compare the first and the last emotion. It needs at least 2 messages.
 export function moodOutcome(emotions: Emotion[]): Outcome | null {
   if (emotions.length < 2) return null;
   const first = VALENCE[emotions[0]];

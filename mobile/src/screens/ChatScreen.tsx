@@ -25,7 +25,7 @@ const SUGGESTIONS = [
   "The crew was wonderful today, thank you!",
 ];
 
-// The human agent is simulated: a random name joins 2.5 seconds after the handover.
+// The human agent is not real. A random name comes after 2.5 seconds.
 const AGENT_NAMES = ["Alex", "Maya", "Sam", "Deniz"];
 const AGENT_DELAY_MS = 2500;
 // Unique id for each conversation (time + random letters).
@@ -33,13 +33,13 @@ const newId = () => `c-${Date.now().toString(36)}-${Math.random().toString(36).s
 
 // The app's main screen: a chat with an assistant that changes how it answers with the customer's emotion.
 export default function ChatScreen() {
-  // State: messages on the screen, text being typed, waiting for the server, error, and the agent after a handover.
+  // useState: messages, typed text, loading, error, and the human agent.
   const [bubbles, setBubbles] = useState<Bubble[]>([WELCOME]);
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [agent, setAgent] = useState<{ name: string; department: string } | null>(null);
-  // Refs keep values between renders without redrawing the screen: chat id, next bubble id, notification already sent.
+  // useRef keeps a value without drawing the screen again: chat id, next message id, warning sent or not.
   const conv = useRef({ id: newId(), startedAt: Date.now() });
   const nextId = useRef(1);
   const lowNotified = useRef(false);
@@ -105,7 +105,7 @@ export default function ChatScreen() {
           template: res.source === "template", actions: res.actions, summary: res.agent_summary,
         },
       ]);
-      // Handover: choose an agent, send a notification and let the agent greet the customer after a short delay.
+      // Call a human agent: choose a name, send a notification, and show a hello message.
       if (res.handoff && res.agent_summary) {
         const joined = { name: AGENT_NAMES[Math.floor(Math.random() * AGENT_NAMES.length)], department: res.agent_summary.department };
         setAgent(joined);
@@ -117,13 +117,13 @@ export default function ChatScreen() {
             + "I'm sorry for the trouble, I'll take it from here.",
         }), AGENT_DELAY_MS);
       }
-      // Estimated satisfaction of 2 or less: send one warning per chat.
+      // If the score is 2 stars or less, send one warning.
       const outcome = moodOutcome(res.user_emotions);
       if (outcome && outcome.score <= 2 && !lowNotified.current) {
         lowNotified.current = true;
         notify("low_satisfaction", `Low satisfaction: ${outcome.title}`, `Estimated ${outcome.score}/5. ${outcome.detail}`);
       }
-    // Server not reachable: show an error and put the text back into the input box.
+    // If the server does not answer, show an error and give the text back.
     } catch {
       setError("Could not reach the server. Is the backend running?");
       setBubbles((prev) => prev.filter((b) => b.id !== userBubble.id));
@@ -219,7 +219,7 @@ export default function ChatScreen() {
   );
 }
 
-// Colours, sizes and spacing of this screen (appearance only, no logic).
+// Design only: colours, sizes and spaces.
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   top: {

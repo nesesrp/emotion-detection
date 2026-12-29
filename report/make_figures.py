@@ -63,7 +63,7 @@ lens = {"GoEmotions (Reddit)": go["text"].str.split().str.len(),
         "SemEval (tweets)": se["text"].str.split().str.len(),
         "Airline tweets": tw["text"].str.split().str.len()}
 fig, a = plt.subplots(figsize=(6.5, 3.2))
-# Box plot: compares the number of words in the three datasets (outliers hidden).
+# Box plot: how many words are in the texts?
 a.boxplot(list(lens.values()), tick_labels=list(lens.keys()), showfliers=False)
 a.set_ylabel("words per text")
 for k, v in lens.items():
@@ -87,13 +87,13 @@ save(fig, "fig3_airlines_reasons.png")
 
 # 4-5. model B on SemEval test, 5 classes (no airline rules), confusion matrix + per-class F1
 from emolens_model import MERGE, EmoLens, clean
-# Emotion probabilities of model B only: the airline decision rule is not used here.
+# Use only Model B here. The decision rule is not used.
 m = EmoLens()
 st = pd.read_csv(D / "test/semeval_test.csv")
 probs = []
 for i in range(0, len(st), 64):
     probs += m._probs(m.emo, m.emo_tok, [clean(t) for t in st["text"].iloc[i:i + 64]]).tolist()
-# Merge 7 classes into 5 by adding probabilities, then take the largest.
+# Make 5 emotions from 7, then take the highest one.
 pred5 = []
 for p in probs:
     s = dict.fromkeys(EMO5, 0.0)
@@ -105,7 +105,7 @@ gold5 = st["label_name"].map(MERGE)
 print("SemEval test 5-class macro F1 (model B):", round(f1_score(gold5, pred5, average="macro"), 3))
 print(classification_report(gold5, pred5, digits=3))
 cm = confusion_matrix(gold5, pred5, labels=EMO5)
-# Divide each row by its total, so every cell shows the share of that true class.
+# Change the numbers to shares, so each row adds up to 1.
 cmn = cm / cm.sum(1, keepdims=True)
 fig, a = plt.subplots(figsize=(4.8, 4.2))
 a.imshow(cmn, cmap="Blues", vmin=0, vmax=1)

@@ -60,10 +60,10 @@ Notifications.setNotificationHandler({
   }),
 });
 
-// The part of the state that is saved on the phone.
+// The data that is saved on the phone.
 type Saved = { profile: Profile; settings: Settings; history: Conversation[]; samplesSeeded: boolean; handoffV2?: boolean };
 
-// Everything the screens can read or call: the saved data plus the update functions.
+// The saved data and the functions that all screens can use.
 type Ctx = Saved & {
   ready: boolean;
   updateSettings: (s: Partial<Settings>) => void;
@@ -75,7 +75,7 @@ type Ctx = Saved & {
   notify: (kind: "handoff" | "low_satisfaction", title: string, body: string) => void;
 };
 
-// React Context: shares the state with all screens without passing it through every component.
+// React Context: all screens can use the same data.
 const AppStateContext = createContext<Ctx | null>(null);
 
 export function AppStateProvider({ children }: { children: ReactNode }) {
@@ -83,7 +83,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<Saved>({
     profile: EMPTY_PROFILE, settings: DEFAULT_SETTINGS, history: SAMPLE_CHATS, samplesSeeded: true,
   });
-  // ready = saved data is loaded; loaded stops the app from overwriting the saved data before that.
+  // ready: the saved data is loaded. loaded: do not save anything before that.
   const [ready, setReady] = useState(false);
   const loaded = useRef(false);
 
@@ -140,7 +140,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   return <AppStateContext.Provider value={ctx}>{children}</AppStateContext.Provider>;
 }
 
-// Shortcut for the screens to reach the shared state.
+// Screens use this to get the shared data.
 export function useAppState() {
   const ctx = useContext(AppStateContext);
   if (!ctx) throw new Error("useAppState must be used inside AppStateProvider");
