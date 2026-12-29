@@ -44,21 +44,26 @@ export type Conversation = {
   sample?: boolean;               // shipped example, not a real chat
 };
 
+// Values used when the app is opened for the first time.
 const DEFAULT_SETTINGS: Settings = {
   useLlm: true, handoffAfter: 1, demoMode: true, showSuggestions: true, notifyHandoff: true, notifyLowSatisfaction: true,
 };
 const EMPTY_PROFILE: Profile = { firstName: "", lastName: "" };
 const SAMPLE_CHATS = SAMPLES as unknown as Conversation[];
+// Name under which the data is saved on the phone.
 const KEY = "emolens-chat-v2";
 
+// Show notifications also while the app is open.
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false,
   }),
 });
 
+// The part of the state that is saved on the phone.
 type Saved = { profile: Profile; settings: Settings; history: Conversation[]; samplesSeeded: boolean; handoffV2?: boolean };
 
+// Everything the screens can read or call: the saved data plus the update functions.
 type Ctx = Saved & {
   ready: boolean;
   updateSettings: (s: Partial<Settings>) => void;
@@ -70,6 +75,7 @@ type Ctx = Saved & {
   notify: (kind: "handoff" | "low_satisfaction", title: string, body: string) => void;
 };
 
+// React Context: shares the state with all screens without passing it through every component.
 const AppStateContext = createContext<Ctx | null>(null);
 
 export function AppStateProvider({ children }: { children: ReactNode }) {
@@ -77,9 +83,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<Saved>({
     profile: EMPTY_PROFILE, settings: DEFAULT_SETTINGS, history: SAMPLE_CHATS, samplesSeeded: true,
   });
+  // ready = saved data is loaded; loaded stops the app from overwriting the saved data before that.
   const [ready, setReady] = useState(false);
   const loaded = useRef(false);
 
+  // Runs once at the start: read the saved data from the phone.
   useEffect(() => {
     AsyncStorage.getItem(KEY).then((raw) => {
       if (raw) {
@@ -100,15 +108,18 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  // Runs after every change: save the new state on the phone.
   useEffect(() => {
     if (loaded.current) AsyncStorage.setItem(KEY, JSON.stringify(state));
   }, [state]);
 
+  // Ask for notification permission only if a notification setting is on.
   const anyNotifications = state.settings.notifyHandoff || state.settings.notifyLowSatisfaction;
   useEffect(() => {
     if (anyNotifications) Notifications.requestPermissionsAsync().catch(() => {});
   }, [anyNotifications]);
 
+  // The functions that the screens use to change the state.
   const ctx: Ctx = {
     ...state,
     ready,
@@ -129,6 +140,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   return <AppStateContext.Provider value={ctx}>{children}</AppStateContext.Provider>;
 }
 
+// Shortcut for the screens to reach the shared state.
 export function useAppState() {
   const ctx = useContext(AppStateContext);
   if (!ctx) throw new Error("useAppState must be used inside AppStateProvider");

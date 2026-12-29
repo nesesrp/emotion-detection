@@ -27,6 +27,7 @@ export function EmotionStrip({ emotions }: { emotions: Emotion[] }) {
   );
 }
 
+// Estimated satisfaction as 1-5 stars.
 export function Stars({ score, size = 13 }: { score: number; size?: number }) {
   return (
     <Text style={{ fontSize: size, color: "#F2A900" }}>
@@ -39,13 +40,16 @@ export function Stars({ score, size = 13 }: { score: number; size?: number }) {
 export function MessageBubble({ bubble, demo, showActions, onAction }: {
   bubble: Bubble; demo: boolean; showActions?: boolean; onAction?: (action: string) => void;
 }) {
+  // The explanation is only loaded when the customer message is tapped.
   const [why, setWhy] = useState<Prediction | null>(null);
   const [loading, setLoading] = useState(false);
+  // Who wrote the message decides its side, colour and icon.
   const mine = bubble.role === "user";
   const agent = bubble.role === "agent";
   const style = demo && bubble.emotion ? EMOTION_STYLE[bubble.emotion] : null;
   const canExplain = demo && mine && !bubble.action;
 
+  // Loads the word explanation from POST /predict; a second tap hides it.
   async function explain() {
     if (!canExplain) return;
     if (why) { setWhy(null); return; }
@@ -105,6 +109,7 @@ export function MessageBubble({ bubble, demo, showActions, onAction }: {
 // Shown in the chat when the bot hands over: who joins, and the short note the agent receives.
 export function HandoffCard({ summary }: { summary: AgentSummary }) {
   const mood = summary.emotion_trail.length ? EMOTION_STYLE[summary.emotion_trail[summary.emotion_trail.length - 1]].label : null;
+  // Short facts for the agent: last emotion, topic and booking reference (empty ones are left out).
   const facts = [mood, summary.topic, summary.booking_reference ? `booking ${summary.booking_reference}` : null].filter(Boolean);
   return (
     <View style={styles.handoff}>
@@ -139,6 +144,7 @@ export function ConversationSummary({ topic, emotions, handedOver }: { topic: To
   );
 }
 
+// One line of the summary: name on the left, value on the right.
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.row}>
@@ -148,6 +154,7 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
+// Colours, sizes and spacing of these parts (appearance only, no logic).
 const styles = StyleSheet.create({
   strip: {
     flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingVertical: 8,

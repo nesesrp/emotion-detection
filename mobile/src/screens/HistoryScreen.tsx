@@ -6,14 +6,18 @@ import { moodOutcome } from "../mood";
 import { useAppState, type Conversation } from "../state";
 import { COLORS, EMOTION_STYLE } from "../theme";
 
+// Formats a time as day, month, hour and minute.
 const date = (t: number) =>
   new Date(t).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 // Past chats: did the assistant calm customers down? One row per chat, tap to read it again.
 export default function HistoryScreen() {
   const { history, settings } = useAppState();
+  // The chat that is opened for reading (null = only the list is shown).
   const [open, setOpen] = useState<Conversation | null>(null);
+  // Newest chat first.
   const sorted = [...history].sort((a, b) => b.updatedAt - a.updatedAt);
+  // For the line at the top: satisfaction scores (chats with 2+ messages) and number of chats where the mood improved.
   const scored = sorted.map((c) => moodOutcome(c.emotions)?.score).filter((s): s is number => s !== undefined);
   const calmed = sorted.filter((c) => moodOutcome(c.emotions)?.kind === "improved").length;
 
@@ -31,6 +35,7 @@ export default function HistoryScreen() {
         ListEmptyComponent={<Text style={styles.empty}>No chats yet. Your conversations with the assistant appear here.</Text>}
         renderItem={({ item }) => <Row c={item} onPress={() => setOpen(item)} />}
       />
+      {/* The opened chat: all messages and the summary at the end. */}
       {open && (
         <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setOpen(null)}>
           <View style={styles.sheetHead}>
@@ -48,6 +53,7 @@ export default function HistoryScreen() {
   );
 }
 
+// One chat in the list: topic, date, first message, first -> last emotion and stars.
 function Row({ c, onPress }: { c: Conversation; onPress: () => void }) {
   const outcome = moodOutcome(c.emotions);
   const first = c.emotions[0];
@@ -75,6 +81,7 @@ function Row({ c, onPress }: { c: Conversation; onPress: () => void }) {
   );
 }
 
+// Colours, sizes and spacing of this screen (appearance only, no logic).
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: COLORS.bg },
   bar: { paddingHorizontal: 16, paddingVertical: 10, backgroundColor: COLORS.card, borderBottomWidth: 1, borderBottomColor: COLORS.border },

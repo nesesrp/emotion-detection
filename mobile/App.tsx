@@ -11,6 +11,7 @@ import SettingsScreen from "./src/screens/SettingsScreen";
 import { AppStateProvider, useAppState } from "./src/state";
 import { BRAND, COLORS } from "./src/theme";
 
+// The four tabs at the bottom: name, icon and page title.
 const TABS = [
   { key: "chat", label: "Chat", icon: "chatbubbles", title: "Help & support" },
   { key: "analyze", label: "Analyze", icon: "analytics", title: "Message analysis" },
@@ -19,6 +20,7 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 
+// Starting point of the app. AppStateProvider shares settings, profile and history with all screens.
 export default function App() {
   return (
     <SafeAreaProvider>
@@ -30,10 +32,13 @@ export default function App() {
   );
 }
 
+// The frame around every screen: header at the top, active screen in the middle, tab bar at the bottom.
 function Shell() {
+  // The tab that is open now.
   const [tab, setTab] = useState<Tab>("chat");
   const { ready, settings, updateSettings } = useAppState();
   const current = TABS.find((t) => t.key === tab)!;
+  // Wait with an empty screen until the saved data is loaded from the phone.
   if (!ready) return <View style={styles.splash} />;
   return (
     <View style={styles.flex}>
@@ -64,6 +69,7 @@ function Shell() {
         <View style={[styles.flex, tab !== "settings" && styles.hidden]}><SettingsScreen /></View>
       </View>
 
+      {/* Bottom tab bar: the active tab is highlighted. */}
       <SafeAreaView style={styles.tabSafe} edges={["bottom"]}>
         <View style={styles.tabBar}>
           {TABS.map((t) => {
@@ -84,6 +90,7 @@ function Shell() {
   );
 }
 
+// Colours, sizes and spacing of this screen (appearance only, no logic).
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   splash: { flex: 1, backgroundColor: COLORS.primary },

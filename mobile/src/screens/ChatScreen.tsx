@@ -11,6 +11,7 @@ import { moodOutcome } from "../mood";
 import { useAppState, type Bubble, type Conversation } from "../state";
 import { BRAND, COLORS } from "../theme";
 
+// First bubble of every chat; its text is filled in when it is shown.
 const WELCOME: Bubble = { id: 0, role: "assistant", text: "" };
 // The greeting uses the first name from the profile when there is one.
 const welcomeText = (firstName: string) =>
@@ -24,17 +25,21 @@ const SUGGESTIONS = [
   "The crew was wonderful today, thank you!",
 ];
 
+// The human agent is simulated: a random name joins 2.5 seconds after the handover.
 const AGENT_NAMES = ["Alex", "Maya", "Sam", "Deniz"];
 const AGENT_DELAY_MS = 2500;
+// Unique id for each conversation (time + random letters).
 const newId = () => `c-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 
 // The app's main screen: a chat with an assistant that changes how it answers with the customer's emotion.
 export default function ChatScreen() {
+  // State: messages on the screen, text being typed, waiting for the server, error, and the agent after a handover.
   const [bubbles, setBubbles] = useState<Bubble[]>([WELCOME]);
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [agent, setAgent] = useState<{ name: string; department: string } | null>(null);
+  // Refs keep values between renders without redrawing the screen: chat id, next bubble id, notification already sent.
   const conv = useRef({ id: newId(), startedAt: Date.now() });
   const nextId = useRef(1);
   const lowNotified = useRef(false);
@@ -52,6 +57,7 @@ export default function ChatScreen() {
   const topic = customer.map((b) => b.topic).filter((t) => t && t.topic !== "other")
     .reduce<Topic | null>((best, t) => (!best || t!.confidence > best.confidence ? t! : best), null)
     ?? [...customer].reverse().find((b) => b.topic)?.topic ?? null;
+  // Action buttons are only shown under the newest reply.
   const lastWithActions = [...bubbles].reverse().find((b) => b.role !== "user")?.id;
 
   // Keep the history up to date while chatting.
@@ -64,15 +70,18 @@ export default function ChatScreen() {
     saveConversation(c);
   }, [bubbles, agent, loading]);
 
+  // Adds one bubble to the chat.
   const add = (b: Omit<Bubble, "id">) => {
     const bubble = { ...b, id: nextId.current++ };
     setBubbles((prev) => [...prev, bubble]);
     return bubble;
   };
 
+  // Sends the customer's message to the backend and shows the reply.
   async function send(input = text) {
     const message = input.trim();
     if (!message || loading) return;
+    // Show the customer's message at once, before the server answers.
     const userBubble: Bubble = { id: nextId.current++, role: "user", text: message };
     const history = [...bubbles, userBubble];
     setBubbles(history);
@@ -84,9 +93,11 @@ export default function ChatScreen() {
       const conversation = history
         .filter((b) => b.id !== WELCOME.id && !b.action && !b.demo && !b.summary)
         .map((b) => ({ role: b.role === "user" ? "user" as const : "assistant" as const, text: b.text }));
+      // POST /chat: the server returns the reply, emotion, topic, buttons and the handover decision.
       const res = await chat(conversation, {
         handoffAfter: settings.handoffAfter, useLlm: settings.useLlm, agent: agent ?? undefined, customerName: fullName,
       });
+      // Add the detected emotion to the customer's bubble, then add the reply as a new bubble.
       setBubbles((prev) => [
         ...prev.map((b) => (b.id === userBubble.id ? { ...b, emotion: res.emotion, topic: res.topic } : b)),
         {
@@ -94,6 +105,7 @@ export default function ChatScreen() {
           template: res.source === "template", actions: res.actions, summary: res.agent_summary,
         },
       ]);
+      // Handover: choose an agent, send a notification and let the agent greet the customer after a short delay.
       if (res.handoff && res.agent_summary) {
         const joined = { name: AGENT_NAMES[Math.floor(Math.random() * AGENT_NAMES.length)], department: res.agent_summary.department };
         setAgent(joined);
@@ -105,11 +117,13 @@ export default function ChatScreen() {
             + "I'm sorry for the trouble, I'll take it from here.",
         }), AGENT_DELAY_MS);
       }
+      // Estimated satisfaction of 2 or less: send one warning per chat.
       const outcome = moodOutcome(res.user_emotions);
       if (outcome && outcome.score <= 2 && !lowNotified.current) {
         lowNotified.current = true;
         notify("low_satisfaction", `Low satisfaction: ${outcome.title}`, `Estimated ${outcome.score}/5. ${outcome.detail}`);
       }
+    // Server not reachable: show an error and put the text back into the input box.
     } catch {
       setError("Could not reach the server. Is the backend running?");
       setBubbles((prev) => prev.filter((b) => b.id !== userBubble.id));
@@ -126,6 +140,7 @@ export default function ChatScreen() {
     setTimeout(() => add({ role: agent ? "agent" : "assistant", agentName: agent?.name, text: reply, demo: true }), 500);
   }
 
+  // Starts an empty chat; the old one stays in the history.
   function newChat() {
     conv.current = { id: newId(), startedAt: Date.now() };
     lowNotified.current = false;
@@ -138,6 +153,7 @@ export default function ChatScreen() {
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}
       keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}>
+      {/* Top line: mood strip in demo mode, otherwise who the customer is chatting with, plus the "New" button. */}
       <View style={styles.top}>
         {demo ? <View style={styles.flex}><EmotionStrip emotions={emotions} /></View> : (
           <Text style={styles.topText}>
@@ -150,6 +166,7 @@ export default function ChatScreen() {
         </Pressable>
       </View>
 
+      {/* List of the messages; it scrolls to the end when a new one arrives. Example messages are shown in an empty chat. */}
       <FlatList
         ref={list}
         style={styles.flex}
@@ -179,6 +196,7 @@ export default function ChatScreen() {
         }
       />
 
+      {/* Input box and send button; the button is off while waiting or when the box is empty. */}
       <View style={styles.inputRow}>
         <TextInput
           style={styles.input}
@@ -201,6 +219,7 @@ export default function ChatScreen() {
   );
 }
 
+// Colours, sizes and spacing of this screen (appearance only, no logic).
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   top: {

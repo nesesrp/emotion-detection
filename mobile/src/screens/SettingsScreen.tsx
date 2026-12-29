@@ -17,19 +17,23 @@ const RESULTS: [string, string][] = [
   ["Topic model (9 topics)", "0.585 Macro F1"],
 ];
 
+// Settings: profile, reply mode, handover limit, demo mode, notifications, data, model results, server status.
 export default function SettingsScreen() {
   const { settings, updateSettings, clearHistory, loadSamples, history, profile, updateProfile, fullName } = useAppState();
   const [editing, setEditing] = useState(false);
+  // First letters of the name, shown in the profile circle.
   const initials = [profile.firstName, profile.lastName].map((w) => w.trim()[0]?.toUpperCase() ?? "").join("");
   const [health, setHealth] = useState<Health | null>(null);
   const [healthError, setHealthError] = useState(false);
 
+  // Calls GET /health to see if the backend is running; also runs once when the screen loads.
   async function checkServer() {
     setHealthError(false);
     try { setHealth(await getHealth()); } catch { setHealth(null); setHealthError(true); }
   }
   useEffect(() => { checkServer(); }, []);
 
+  // Asks for confirmation before the chat history is deleted.
   function reset() {
     Alert.alert("Reset data?", `This deletes all ${history.length} chats from this phone. Settings are kept.`, [
       { text: "Cancel", style: "cancel" },
@@ -65,6 +69,7 @@ export default function SettingsScreen() {
         </View>
       </Section>
 
+      {/* Gemini or template replies, and the number of angry messages before a handover (1-5). */}
       <Section title="Replies">
         <View style={[styles.row, styles.rowBorder]}>
           <Ionicons name="sparkles-outline" size={20} color={COLORS.primary} />
@@ -124,6 +129,7 @@ export default function SettingsScreen() {
         </Pressable>
       </Section>
 
+      {/* Test results of the models (same numbers as in the report). */}
       <Section title="About">
         {RESULTS.map(([k, v], i) => <Info key={k} label={k} value={v} last={i === RESULTS.length - 1} />)}
         <Text style={styles.hint}>
@@ -147,6 +153,7 @@ export default function SettingsScreen() {
   );
 }
 
+// A titled group of settings.
 function Section({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) {
   return (
     <View style={styles.section}>
@@ -159,6 +166,7 @@ function Section({ title, right, children }: { title: string; right?: ReactNode;
   );
 }
 
+// One setting with an on/off switch.
 function Toggle({ icon, label, detail, value, onChange, last }: {
   icon: keyof typeof Ionicons.glyphMap; label: string; detail: string; value: boolean; onChange: (v: boolean) => void; last?: boolean;
 }) {
@@ -174,6 +182,7 @@ function Toggle({ icon, label, detail, value, onChange, last }: {
   );
 }
 
+// One line with a name and a value.
 function Info({ label, value, color, last }: { label: string; value: string; color?: string; last?: boolean }) {
   return (
     <View style={[styles.info, !last && styles.rowBorder]}>
@@ -183,6 +192,7 @@ function Info({ label, value, color, last }: { label: string; value: string; col
   );
 }
 
+// Colours, sizes and spacing of this screen (appearance only, no logic).
 const styles = StyleSheet.create({
   page: { padding: 16, gap: 18, paddingBottom: 40 },
   profile: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 14 },

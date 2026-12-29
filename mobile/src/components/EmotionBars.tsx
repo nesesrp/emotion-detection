@@ -8,6 +8,7 @@ export default function EmotionBars({ scores }: { scores: Scores }) {
   return (
     <View style={styles.wrap}>
       {EMOTIONS.map((e) => {
+        // Probability of this emotion; it sets the width of the bar.
         const value = scores[e] ?? 0;
         return (
           <View key={e} style={styles.row}>
@@ -25,6 +26,7 @@ export default function EmotionBars({ scores }: { scores: Scores }) {
   );
 }
 
+// Colours, sizes and spacing of this part (appearance only, no logic).
 const styles = StyleSheet.create({
   wrap: { gap: 8 },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },

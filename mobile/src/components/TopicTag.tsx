@@ -14,6 +14,7 @@ export default function TopicTag({ topic, small = false }: { topic: Topic; small
   );
 }
 
+// Colours, sizes and spacing of this part (appearance only, no logic).
 const styles = StyleSheet.create({
   tag: {
     alignSelf: "flex-start", borderRadius: 999, borderWidth: 1, borderColor: COLORS.primary,

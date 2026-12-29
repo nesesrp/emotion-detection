@@ -1,7 +1,9 @@
 import type { Emotion } from "./api";
 
+// Order of the emotions on the screen.
 export const EMOTIONS: Emotion[] = ["anger", "sadness", "fear", "neutral", "joy"];
 
+// Colour, emoji and name of each emotion, the same in every screen.
 export const EMOTION_STYLE: Record<Emotion, { color: string; emoji: string; label: string }> = {
   anger: { color: "#D64545", emoji: "😠", label: "Anger" },
   sadness: { color: "#3B7DD8", emoji: "😢", label: "Sadness" },
@@ -13,6 +15,7 @@ export const EMOTION_STYLE: Record<Emotion, { color: string; emoji: string; labe
 // EmoLens Air: a fictional airline used for the demo (navy + sunset orange).
 export const BRAND = { name: "EmoLens Air", team: "Customer Care" };
 
+// Colour palette of the app.
 export const COLORS = {
   bg: "#F2F4F8",
   card: "#FFFFFF",

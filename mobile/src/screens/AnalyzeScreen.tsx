@@ -16,15 +16,18 @@ const EXAMPLES: { text: string; note?: string }[] = [
   { text: "Is there Wi-Fi on the flight to London?" },
 ];
 
+// Name and colours of the priority levels.
 const LEVEL = {
   high: { label: "High", color: "#C62828", bg: "#FDECEA" },
   medium: { label: "Medium", color: "#B26A00", bg: "#FFF1DC" },
   low: { label: "Low", color: "#2E7D32", bg: "#E6F4E8" },
 };
+// 0.87 -> "87%".
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 // Analyze one message: all emotion probabilities, topic, the words behind the decision and a priority score.
 export default function AnalyzeScreen() {
+  // State: typed text, analysis result, example note, waiting for the server, error.
   const [text, setText] = useState("");
   const [result, setResult] = useState<Prediction | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -42,6 +45,7 @@ export default function AnalyzeScreen() {
     request.current++;
   }
 
+  // Sends the text to POST /predict and shows the result.
   async function analyze() {
     const input = text.trim();
     if (!input) return;
@@ -58,6 +62,7 @@ export default function AnalyzeScreen() {
     }
   }
 
+  // Colours for the detected emotion and for the priority level.
   const style = result ? EMOTION_STYLE[result.emotion] : null;
   const level = result?.priority ? LEVEL[result.priority.level] : null; // older backend: no priority
 
@@ -73,6 +78,7 @@ export default function AnalyzeScreen() {
         {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Analyze</Text>}
       </Pressable>
 
+      {/* Example messages: a tap copies the text into the input box. */}
       <View style={styles.examples}>
         {EXAMPLES.map((ex) => (
           <Pressable key={ex.text} style={({ pressed }) => [styles.chip, pressed && styles.pressed]} onPress={() => edit(ex.text, ex.note ?? null)}>
@@ -86,6 +92,7 @@ export default function AnalyzeScreen() {
 
       {result && style && (
         <>
+          {/* Card 1: detected emotion, all probabilities and the rule that made the decision. */}
           <View style={styles.card}>
             <View style={styles.headRow}>
               <View style={[styles.badge, { backgroundColor: style.color }]}>
@@ -98,6 +105,7 @@ export default function AnalyzeScreen() {
             <Text style={styles.rule}>{RULE_TEXT[result.rule] ?? result.rule}</Text>
           </View>
 
+          {/* Card 2: complaint topic, department and confidence. */}
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Topic</Text>
             {result.topic ? (
@@ -108,12 +116,14 @@ export default function AnalyzeScreen() {
             ) : <Text style={styles.meta}>No complaint topic: the message reads as positive.</Text>}
           </View>
 
+          {/* Card 3: the words behind the decision. */}
           {result.explanation && result.explanation.words.length > 0 && (
             <View style={styles.card}>
               <WordHighlight explanation={result.explanation} emotion={result.emotion} />
             </View>
           )}
 
+          {/* Card 4: priority score and how it was calculated. */}
           {level && result.priority && <View style={styles.card}>
             <View style={styles.headRow}>
               <Text style={styles.cardTitle}>Priority</Text>
@@ -137,6 +147,7 @@ export default function AnalyzeScreen() {
   );
 }
 
+// Colours, sizes and spacing of this screen (appearance only, no logic).
 const styles = StyleSheet.create({
   page: { padding: 20, gap: 12, paddingBottom: 40 },
   title: { fontSize: 22, fontWeight: "800", color: COLORS.text },
